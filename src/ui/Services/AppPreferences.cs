@@ -21,8 +21,8 @@ public sealed partial class AppPreferences : ObservableObject
     [ObservableProperty] public partial bool CloseToTray { get; set; } = true;
     /// <summary>The first close explains where the window went.</summary>
     [ObservableProperty] public partial bool TrayHintShown { get; set; }
-    /// <summary>Ask GitHub once a day for a newer release. Off until the user turns it on.</summary>
-    [ObservableProperty] public partial bool CheckForUpdates { get; set; }
+    /// <summary>Ask GitHub once a day for a newer release.</summary>
+    [ObservableProperty] public partial bool CheckForUpdates { get; set; } = true;
     [ObservableProperty] public partial DateTimeOffset LastUpdateCheck { get; set; }
     /// <summary>Turn the app audio off after this many minutes; 0 = never.</summary>
     [ObservableProperty] public partial int AutoStopMinutes { get; set; }
