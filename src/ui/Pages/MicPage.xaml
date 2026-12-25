@@ -82,7 +82,7 @@
           <ToggleSwitch Tag="highPass" IsOn="{x:Bind Voice.Settings.HighPass, Mode=OneWay}" Toggled="OnSetting" AutomationProperties.Name="Low-rumble cut"/>
         </tk:SettingsCard>
         <tk:SettingsExpander x:Name="GateCard" Header="Noise gate" Description="Mutes you while you are quieter than a limit.">
-          <tk:SettingsExpander.HeaderIcon><FontIcon Glyph="&#xE74F;"/></tk:SettingsExpander.HeaderIcon>
+          <tk:SettingsExpander.HeaderIcon><FontIcon Glyph="&#xF781;"/></tk:SettingsExpander.HeaderIcon>
           <ToggleSwitch Tag="gate" IsOn="{x:Bind Voice.Settings.Gate, Mode=OneWay}" Toggled="OnSetting" AutomationProperties.Name="Noise gate"/>
           <tk:SettingsExpander.Items>
             <tk:SettingsCard Header="Limit" Description="Set it just above the noise, and below your voice." IsEnabled="{x:Bind Voice.Settings.Gate, Mode=OneWay}">

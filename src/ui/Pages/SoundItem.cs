@@ -12,7 +12,7 @@ namespace Somike.Pages;
 /// </summary>
 public sealed partial class SoundItem : ObservableObject
 {
-    private const string Play = "\uF5B0", Stop = "\uEE95";
+    private const string Play = "\uE768", Stop = "\uE71A";
     private string onlineState = "idle";
 
     public SoundItem(Sound sound) { Sound = sound; Update(sound); }

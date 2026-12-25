@@ -21,6 +21,10 @@
         <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE75B;"/></toolkit:SettingsCard.HeaderIcon>
         <ToggleSwitch IsOn="{x:Bind Preferences.CloseToTray, Mode=TwoWay}" AutomationProperties.Name="Keep running in the tray"/>
       </toolkit:SettingsCard>
+      <toolkit:SettingsCard Header="Show in the taskbar" Description="When off, Somike is only next to the clock, also while its window is open.">
+        <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE90E;"/></toolkit:SettingsCard.HeaderIcon>
+        <ToggleSwitch IsOn="{x:Bind Preferences.ShowInTaskbar, Mode=TwoWay}" AutomationProperties.Name="Show in the taskbar"/>
+      </toolkit:SettingsCard>
       <toolkit:SettingsCard Header="Find missing album covers online" Description="Used in the tray when a player shares no cover. Sends the song title and artist.">
         <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE93C;"/></toolkit:SettingsCard.HeaderIcon>
         <ToggleSwitch IsOn="{x:Bind Preferences.FetchCovers, Mode=TwoWay}" AutomationProperties.Name="Find missing album covers online"/>

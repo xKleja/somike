@@ -45,10 +45,11 @@ isn't running, Somike waits for it.
 
 - A click on the icon next to the clock opens the most important controls. While music plays, you also see the
   song with its cover, and can pause or skip it.
-- The icon shows the state. Dimmed bars: not sending. Three dots: waiting for the app. Filled microphone: sending.
-  Exclamation mark: something needs your attention.
+- The icon shows the state. Microphone: not sending. Microphone with a moon: waiting for the app. Filled microphone:
+  sending. Microphone with an x: something needs your attention.
 - Closing the window keeps Somike running. To quit, right-click the icon.
 - **All system audio** also sends the voices of the people in your call back to them. Pick a single app instead.
+- To mute only yourself, switch off **Send my voice too** in Somike. Muting in the call or game also mutes the app.
 - If music sounds thin or cuts out for others, turn off noise suppression in the app you talk in.
 
 **My mic** changes your own voice in every app: volume, noise suppression, a noise gate and more. This keeps working

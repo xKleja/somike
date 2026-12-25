@@ -27,7 +27,7 @@ new: a native Windows 11 app that lives next to the clock.
 - A warning when you pick an app that plays other people's voices, such as Discord: they would hear themselves.
 - The apps you choose stay in the list while they are closed. Somike waits for them and never switches to another app or
   to all system audio by itself. Helper programs such as Edge WebView2 are shown as the app they belong to.
-- Settings for the hotkey, the theme, starting with Windows and turning off after some time.
+- Settings for the hotkey, the theme, starting with Windows, hiding Somike from the taskbar and stopping after some time.
 - Once a day Somike asks GitHub for a newer version and tells you about it. It downloads nothing, and you can switch
   this off.
 
@@ -39,8 +39,9 @@ new: a native Windows 11 app that lives next to the clock.
 - The setup program no longer touches your microphone unless you ask it to. It restarts Windows Audio only when Windows is using
   the part that gets updated, and says so before.
 - Setup asks a running Somike to exit and never ends a program itself.
-- Windows Audio now also restarts on PCs where another service depends on it, such as the one of Realtek. That service is
-  stopped and started again with it.
+- Setting up a microphone can no longer leave it broken. Somike checks first that Windows Audio can restart, also when
+  other services such as the one of Realtek depend on it, opens the microphone afterwards, and puts everything back if
+  it does not open.
 - Uninstalling asks whether to keep your sounds and settings. If a microphone cannot be restored, it stops instead of
   leaving the microphone without its settings.
 - Setup needs Windows 11. 1.0 also accepted Windows Server 2022.
