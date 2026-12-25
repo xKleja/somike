@@ -1,6 +1,6 @@
 # Security
 
-Somike runs code inside the Windows audio engine (`somike_apo.dll` in `audiodg.exe`), and connecting a microphone
+Somike runs code inside the Windows audio engine (`somike_apo.dll` in `audiodg.exe`), and setting it up on a microphone
 changes the registry with administrator rights. Reports are very welcome.
 
 ## Report a problem

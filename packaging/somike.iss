@@ -103,14 +103,14 @@ Name: "de"; MessagesFile: "compiler:Languages\German.isl"
 [Messages]
 en.ConfirmUninstall=Remove %1?%n%nYour microphones get their original settings back. Windows sound stops for a second, so leave calls and games first.
 de.ConfirmUninstall=%1 entfernen?%n%nDeine Mikrofone bekommen ihre ursprünglichen Einstellungen zurück. Der Ton von Windows setzt kurz aus, verlasse also vorher Anrufe und Spiele.
-en.FinishedLabel=Somike is installed. Open it to pick an app and connect your microphone.
+en.FinishedLabel=Somike is installed. Open it to set up your microphone and pick an app.
 de.FinishedLabel=Somike ist installiert. Öffne es, um eine App zu wählen und dein Mikrofon zu verbinden.
 
 [CustomMessages]
 en.MicGroup=Microphone (Somike also offers this when you open it, and checks for calls and games first):
-en.ConnectMicTask=Connect Somike to my default microphone now. Windows sound stops for a second.
-en.ConnectingMic=Connecting Somike to your microphone...
-en.ConnectFailed=Somike is installed, but it could not be connected to your microphone. Open Somike to try again.
+en.ConnectMicTask=Set up Somike on my default microphone now. Windows sound stops for a second.
+en.ConnectingMic=Setting up Somike on your microphone...
+en.ConnectFailed=Somike is installed, but it could not be set up on your microphone. Open Somike to try again.
 en.RestartingAudio=Restarting Windows Audio...
 en.ReadyRestart=Windows sound:
 en.ReadyRestartText=Stops for a second, because Windows is using the part of Somike that gets updated. Leave calls and games first.
@@ -127,9 +127,9 @@ en.KeepDataText=If you install Somike again, it can use them. They are in:%n%n%1
 en.Keep=Keep
 en.Delete=Delete
 de.MicGroup=Mikrofon (Somike bietet das auch beim Öffnen an und achtet dabei auf Anrufe und Spiele):
-de.ConnectMicTask=Somike jetzt mit meinem Standardmikrofon verbinden. Der Ton von Windows setzt kurz aus.
-de.ConnectingMic=Somike wird mit deinem Mikrofon verbunden...
-de.ConnectFailed=Somike ist installiert, konnte aber nicht mit deinem Mikrofon verbunden werden. Öffne Somike, um es noch einmal zu versuchen.
+de.ConnectMicTask=Somike jetzt auf meinem Standardmikrofon einrichten. Der Ton von Windows setzt kurz aus.
+de.ConnectingMic=Somike wird auf deinem Mikrofon eingerichtet...
+de.ConnectFailed=Somike ist installiert, konnte aber nicht auf deinem Mikrofon eingerichtet werden. Öffne Somike, um es noch einmal zu versuchen.
 de.RestartingAudio=Windows-Audio wird neu gestartet...
 de.ReadyRestart=Ton von Windows:
 de.ReadyRestartText=Setzt kurz aus, weil Windows den Teil von Somike benutzt, der aktualisiert wird. Verlasse vorher Anrufe und Spiele.

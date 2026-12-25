@@ -14,7 +14,7 @@ into your real microphone with the audio engine by [Eric-MR](https://github.com/
 new: a native Windows 11 app that lives next to the clock.
 
 ### Added
-- An icon next to the clock. A click opens a small window to pick the app, set its volume and turn it on; a right-click
+- An icon next to the clock. A click opens a small window to pick the app, set its volume and start sending; a right-click
   opens the menu. Closing the main window keeps Somike running.
 - The small window shows the current song with its cover and lets you pause and skip, for every player that Windows
   knows. If a player shares no cover, Somike looks one up at MusicBrainz and the Cover Art Archive; this can be
@@ -22,7 +22,7 @@ new: a native Windows 11 app that lives next to the clock.
 - **My mic** changes your own voice in every app, also while Somike is closed: volume from -24 to +24 dB,
   noise suppression ([RNNoise](https://github.com/xiph/rnnoise), adds about 20 ms), low-rumble cut,
   even loudness, a noise gate and a limiter that prevents distortion. Only the limiter is on at first.
-- Before Somike connects a microphone, it shows which calls and games are running, because Windows sound stops for a
+- Before Somike is set up on a microphone, it shows which calls and games are running, because Windows sound stops for a
   second. It also finds Windows effect packs such as Voice Clarity that keep Somike from running.
 - A warning when you pick an app that plays other people's voices, such as Discord: they would hear themselves.
 - Settings for the hotkey, the theme, starting with Windows and turning off after some time.
@@ -34,7 +34,7 @@ new: a native Windows 11 app that lives next to the clock.
   WebView2 is no longer needed.
 - The soundboard is on its own page and stays out of the way otherwise. One search box finds your own sounds and, below
   them, sounds online. Myinstants currently turns down searches from apps; a link opens the search in your browser.
-- Setup no longer connects your microphone unless you ask it to. It restarts Windows Audio only when Windows is using
+- The setup program no longer touches your microphone unless you ask it to. It restarts Windows Audio only when Windows is using
   the part that gets updated, and says so before.
 - Setup asks a running Somike to exit and never ends a program itself.
 - Uninstalling asks whether to keep your sounds and settings. If a microphone cannot be restored, it stops instead of

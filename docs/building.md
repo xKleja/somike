@@ -30,7 +30,7 @@
 | `Somike.exe` | The app (`src/ui`, C# and WinUI 3) |
 | `somike_engine.dll` | The engine: finds apps, captures sound, soundboard, hotkeys ([contract](engine-contract.md)) |
 | `somike_apo.dll` | The audio effect that Windows loads into `audiodg.exe` |
-| `somike-apoctl.exe` | Connects and disconnects microphones; the part that needs administrator rights |
+| `somike-apoctl.exe` | Sets Somike up on microphones and removes it; the part that needs administrator rights |
 | `somike-selftest.exe` | Checks the whole chain on a real microphone |
 
 The app contains .NET and the Windows App SDK. `src/ui/Somike.csproj` keeps that small: only the WinUI packages,

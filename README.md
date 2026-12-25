@@ -20,7 +20,7 @@ You need Windows 11 on an x64 PC and a microphone.
    that Windows doesn't know the file, not that it found something. You can
    [check the download](#check-the-download), then choose *More info*, *Run anyway*. If *Smart App Control* is on,
    Windows blocks Somike completely, and there is no exception for a single app.
-3. Open Somike and follow the steps to connect your microphone. It first checks for calls and games, because
+3. Open Somike and follow the steps to set it up on your microphone. It first checks for calls and games, because
    Windows sound stops for a second. Windows asks for permission once.
 
 To update, run the new setup program. It keeps your settings, also those of the original Somike 1.0.
@@ -38,13 +38,15 @@ Or compare the output of `Get-FileHash Somike-Setup-2.0.0.exe` with `SHA256SUMS.
 
 ## Use
 
-Pick the app that others should hear and turn it on, in the window or with **Ctrl+Alt+M** from anywhere. If the app
+Pick the app that others should hear and choose **Start**, in the window or with **Ctrl+Alt+M** from anywhere. If the app
 isn't running, Somike waits for it.
 
 ![The small window next to the clock](docs/images/flyout.png)
 
 - A click on the icon next to the clock opens the most important controls. While music plays, you also see the
   song with its cover, and can pause or skip it.
+- The icon shows the state. Dimmed bars: not sending. Three dots: waiting for the app. Filled microphone: sending.
+  Exclamation mark: something needs your attention.
 - Closing the window keeps Somike running. To quit, right-click the icon.
 - **All system audio** also sends the voices of the people in your call back to them. Pick a single app instead.
 - If music sounds thin or cuts out for others, turn off noise suppression in the app you talk in.
@@ -81,7 +83,7 @@ These sites see your IP address, as with any visit. Your settings, sounds, logs 
 - **Apps that take the microphone for themselves** (exclusive mode, mostly music production software) skip all
   Windows effects, so they get your voice without the app's sound.
 - **Other effects on the microphone.** Windows effect packs such as Voice Clarity can keep Somike from running. Somike
-  tells you, and switches such a pack off when you connect the microphone; removing Somike brings it back.
+  tells you, and switches such a pack off when you set it up; removing Somike brings it back.
 - **Driver and Windows updates** can remove Somike from the microphone. It notices and offers a repair.
 - **Not supported:** Windows 10, which can't capture a single app, and ARM64 PCs, whose audio engine can't load
   Somike's effect.
@@ -90,7 +92,7 @@ These sites see your IP address, as with any visit. Your settings, sounds, logs 
 ## Uninstall
 
 *Settings*, *Apps*, *Installed apps*, *Somike*, *Uninstall*. Every microphone gets its original settings back, and you
-choose whether to keep your sounds and settings. To disconnect a microphone without uninstalling, use Somike's
+choose whether to keep your sounds and settings. To remove Somike from a microphone without uninstalling, use Somike's
 settings.
 
 ## Build
