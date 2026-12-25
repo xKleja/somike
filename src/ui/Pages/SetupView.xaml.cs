@@ -10,7 +10,7 @@ namespace Somike.Pages;
 public sealed partial class SetupView : UserControl, INotifyPropertyChanged
 {
     private static EngineClient Engine => App.Current.Engine;
-    private string checkedFor = "", mic = "";
+    private string checkedFor = "", mic = "", outcome = "";
     private SetupResult? last;
 
     public SetupView()
@@ -59,17 +59,15 @@ public sealed partial class SetupView : UserControl, INotifyPropertyChanged
 
     private void ShowResult(SetupProgress setup)
     {
-        var outcome = last?.Outcome ?? (setup.Error ? "failed" : "");
-        (Result.Severity, Result.Title, Result.Message) = outcome switch
+        outcome = Busy ? "" : last?.Outcome ?? (setup.Error ? "failed" : "");
+        (Result.Severity, Result.Title, Result.Message, ResultButton.Content) = outcome switch
         {
-            "cancelled" => (InfoBarSeverity.Informational, "Setup was cancelled",
-                "Nothing was changed. Somike needs the Windows permission once, you can try again any time."),
-            "refused" => (InfoBarSeverity.Warning, SetupText.DriverEffectTitle,
-                SetupText.DriverEffect),
-            _ => (InfoBarSeverity.Error, "Setup did not work", SetupText.Sentence(last?.Message is { Length: > 0 } text ? text : setup.Message)),
+            "refused" => (InfoBarSeverity.Warning, SetupText.DriverEffectTitle, SetupText.DriverEffect, SetupText.DriverEffectButton),
+            "failed" => (InfoBarSeverity.Error, "Somike could not be set up", SetupText.Sentence(last?.Message is { Length: > 0 } text ? text : setup.Message), "Open logs"),
+            _ => (InfoBarSeverity.Informational, "Setup was cancelled", "Nothing was changed. Somike needs the Windows permission once. You can try again any time.", ""),
         };
-        DriverEffectButton.Visibility = outcome == "refused" ? Visibility.Visible : Visibility.Collapsed;
-        Result.IsOpen = !Busy && outcome is "cancelled" or "refused" or "failed";
+        ResultButton.Visibility = Show(outcome is "refused" or "failed");
+        Result.IsOpen = outcome is "cancelled" or "refused" or "failed";
     }
 
     private void OnPreflight(Preflight check)
@@ -90,7 +88,10 @@ public sealed partial class SetupView : UserControl, INotifyPropertyChanged
 
     private void OnStart(object sender, RoutedEventArgs e) => Engine.Send("setup");
 
-    private void OnUseDriverEffect(object sender, RoutedEventArgs e) => Engine.Send("setup", new { strategy = "composite" });
+    private void OnResultAction(object sender, RoutedEventArgs e)
+    {
+        if (outcome == "refused") Engine.Send("setup", new { strategy = "composite" }); else Engine.Send("openLogs");
+    }
 
     private Visibility Show(bool value) => value ? Visibility.Visible : Visibility.Collapsed;
 }

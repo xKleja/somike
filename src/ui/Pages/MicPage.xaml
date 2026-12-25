@@ -8,8 +8,8 @@
 
       <StackPanel Visibility="{x:Bind Show(NeedsSetup), Mode=OneWay}" HorizontalAlignment="Center" Margin="0,96,0,0" Spacing="8">
         <FontIcon Glyph="&#xE720;" FontSize="40" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="0,0,0,8"/>
-        <TextBlock Text="This microphone is not set up yet" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" HorizontalTextAlignment="Center"/>
-        <TextBlock Text="Set up Somike on Home, then change how you sound here." Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" HorizontalTextAlignment="Center"/>
+        <TextBlock Text="Somike is not set up on this microphone" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" HorizontalTextAlignment="Center"/>
+        <TextBlock Text="Set it up on Home, then change how you sound here." Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" HorizontalTextAlignment="Center"/>
         <Button Content="Go to Home" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Center" Margin="0,8,0,0" Click="OnGoHome"/>
       </StackPanel>
 
@@ -18,12 +18,16 @@
 
         <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
                 CornerRadius="{ThemeResource ControlCornerRadius}" Padding="16,16,16,12">
-          <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="16">
-            <TextBlock x:Name="AdviceText" Grid.ColumnSpan="2" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,0,0,16"/>
-            <TextBlock Grid.Row="1" Text="Your voice" Margin="0,-7,0,0"/>
-            <controls:LevelMeter x:Name="VoiceMeter" Grid.Row="1" Grid.Column="1" Minimum="-60" Maximum="0" GoodFrom="-18" GoodTo="-6"/>
-            <TextBlock Grid.Row="2" Text="Others hear" Margin="0,4,0,0"/>
-            <controls:LevelMeter x:Name="OutputMeter" Grid.Row="2" Grid.Column="1" Minimum="-60" Maximum="0" VerticalAlignment="Center" Margin="0,4,0,0"/>
+          <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="16">
+            <TextBlock x:Name="AdviceText" Grid.ColumnSpan="2" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" Margin="0,0,0,16"/>
+            <TextBlock Grid.Row="1" Text="Your voice"/>
+            <controls:LevelMeter x:Name="VoiceMeter" Grid.Row="1" Grid.Column="1" Minimum="-60" Maximum="0" GoodFrom="-18" GoodTo="-6" VerticalAlignment="Center"/>
+            <!-- Below the good range: -60 to -18, -18 to -6 and -6 to 0 dB. -->
+            <Grid Grid.Row="2" Grid.Column="1" ColumnDefinitions="42*,12*,6*">
+              <TextBlock Grid.Column="1" Text="Good" HorizontalAlignment="Center" Margin="-24,0" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="NoWrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+            </Grid>
+            <TextBlock Grid.Row="3" Text="Others hear" Visibility="{x:Bind Show(OthersHearLevel), Mode=OneWay}"/>
+            <controls:LevelMeter x:Name="OutputMeter" Grid.Row="3" Grid.Column="1" Minimum="-60" Maximum="0" VerticalAlignment="Center" Visibility="{x:Bind Show(OthersHearLevel), Mode=OneWay}"/>
           </Grid>
         </Border>
         <tk:SettingsCard Header="Hear myself" Description="Plays your microphone as others hear it. Use headphones, or it will echo.">
@@ -34,11 +38,12 @@
         <TextBlock Text="Volume" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,20,0,4" AutomationProperties.HeadingLevel="Level2"/>
         <tk:SettingsCard Header="Input volume" Description="Normal speech should reach the good range above.">
           <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE767;"/></tk:SettingsCard.HeaderIcon>
-          <Grid ColumnDefinitions="*,56" ColumnSpacing="8">
-            <controls:LevelSlider x:Name="Gain" MinWidth="200" Minimum="-24" Maximum="24" Neutral="0" SnapRange="1" SmallChange="1" LargeChange="6" TickFrequency="12" TickPlacement="Outside"
+          <Grid ColumnDefinitions="200,Auto" ColumnSpacing="12">
+            <controls:LevelSlider x:Name="Gain" Minimum="-24" Maximum="24" Neutral="0" SnapRange="1" SmallChange="1" LargeChange="6" TickFrequency="12" TickPlacement="Outside"
                                   EngineValue="{x:Bind Voice.Settings.GainDb, Mode=OneWay}" UserChanged="OnGain" AutomationProperties.Name="Input volume in decibels">
               <controls:LevelSlider.ThumbToolTipValueConverter><controls:LevelFormat Unit="+dB"/></controls:LevelSlider.ThumbToolTipValueConverter>
             </controls:LevelSlider>
+            <TextBlock Grid.Column="1" Text="+24 dB" Opacity="0" AutomationProperties.AccessibilityView="Raw"/>
             <TextBlock Grid.Column="1" Text="{x:Bind controls:LevelFormat.Change(Gain.Value), Mode=OneWay}" HorizontalTextAlignment="Right" VerticalAlignment="Center"/>
           </Grid>
         </tk:SettingsCard>
@@ -57,11 +62,12 @@
           <ToggleSwitch Tag="noiseSuppression" IsOn="{x:Bind Voice.Settings.NoiseSuppression, Mode=OneWay}" Toggled="OnSetting" AutomationProperties.Name="Noise suppression"/>
           <tk:SettingsExpander.Items>
             <tk:SettingsCard Header="Strength" IsEnabled="{x:Bind Voice.Settings.NoiseSuppression, Mode=OneWay}">
-              <Grid ColumnDefinitions="*,56" ColumnSpacing="8">
-                <controls:LevelSlider x:Name="Strength" MinWidth="200" Minimum="0" Maximum="100" SmallChange="5" LargeChange="20"
+              <Grid ColumnDefinitions="200,Auto" ColumnSpacing="12">
+                <controls:LevelSlider x:Name="Strength" Minimum="0" Maximum="100" SmallChange="5" LargeChange="20" TickFrequency="25" TickPlacement="Outside"
                                       EngineValue="{x:Bind Percent(Voice.Settings.Suppression), Mode=OneWay}" UserChanged="OnStrength" AutomationProperties.Name="Noise suppression strength">
                   <controls:LevelSlider.ThumbToolTipValueConverter><controls:LevelFormat Unit="%"/></controls:LevelSlider.ThumbToolTipValueConverter>
                 </controls:LevelSlider>
+                <TextBlock Grid.Column="1" Text="+24 dB" Opacity="0" AutomationProperties.AccessibilityView="Raw"/>
                 <TextBlock Grid.Column="1" Text="{x:Bind controls:LevelFormat.Percent(Strength.Value), Mode=OneWay}" HorizontalTextAlignment="Right" VerticalAlignment="Center"/>
               </Grid>
             </tk:SettingsCard>
@@ -76,15 +82,19 @@
           <ToggleSwitch Tag="gate" IsOn="{x:Bind Voice.Settings.Gate, Mode=OneWay}" Toggled="OnSetting" AutomationProperties.Name="Noise gate"/>
           <tk:SettingsExpander.Items>
             <tk:SettingsCard Header="Limit" Description="Set it just above the noise, and below your voice." IsEnabled="{x:Bind Voice.Settings.Gate, Mode=OneWay}">
-              <Grid ColumnDefinitions="*,56" RowDefinitions="Auto,Auto" ColumnSpacing="8">
-                <controls:LevelSlider x:Name="Limit" MinWidth="200" Minimum="-80" Maximum="-10" SmallChange="1" LargeChange="10"
+              <Grid ColumnDefinitions="200,Auto" ColumnSpacing="12">
+                <controls:LevelSlider x:Name="Limit" Minimum="-80" Maximum="-10" SmallChange="1" LargeChange="10" TickFrequency="17.5" TickPlacement="Outside"
                                       EngineValue="{x:Bind Voice.Settings.GateDb, Mode=OneWay}" UserChanged="OnLimit" AutomationProperties.Name="Noise gate limit in decibels">
                   <controls:LevelSlider.ThumbToolTipValueConverter><controls:LevelFormat Unit="dB"/></controls:LevelSlider.ThumbToolTipValueConverter>
                 </controls:LevelSlider>
+                <TextBlock Grid.Column="1" Text="+24 dB" Opacity="0" AutomationProperties.AccessibilityView="Raw"/>
                 <TextBlock Grid.Column="1" Text="{x:Bind controls:LevelFormat.Decibel(Limit.Value), Mode=OneWay}" HorizontalTextAlignment="Right" VerticalAlignment="Center"/>
-                <!-- Same scale as the slider: its thumb travels 10 px inside the ends. -->
-                <controls:LevelMeter x:Name="GateMeter" Grid.Row="1" Minimum="-80" Maximum="-10" Margin="10,0,10,8"/>
-                <TextBlock Grid.Row="1" Grid.Column="1" Text="You" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalTextAlignment="Right" Margin="0,-5,0,0"/>
+              </Grid>
+            </tk:SettingsCard>
+            <tk:SettingsCard Header="Your voice now" Description="On the same scale as the limit.">
+              <Grid ColumnDefinitions="200,Auto" ColumnSpacing="12">
+                <controls:LevelMeter x:Name="GateMeter" Minimum="-80" Maximum="-10" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" Text="+24 dB" Opacity="0" AutomationProperties.AccessibilityView="Raw"/>
               </Grid>
             </tk:SettingsCard>
           </tk:SettingsExpander.Items>
@@ -92,10 +102,10 @@
 
         <TextBlock Text="Presets" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,20,0,4" AutomationProperties.HeadingLevel="Level2"/>
         <tk:SettingsCard Header="Recommended settings" Description="Turns on everything above except the noise gate. Your volume stays the same.">
-          <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE8FB;"/></tk:SettingsCard.HeaderIcon>
+          <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE734;"/></tk:SettingsCard.HeaderIcon>
           <Button Content="Apply" MinWidth="96" Click="OnRecommended" IsEnabled="{x:Bind CanRecommend(Voice.Settings), Mode=OneWay}" AutomationProperties.Name="Apply recommended settings"/>
         </tk:SettingsCard>
-        <tk:SettingsCard Header="Reset" Description="Back to how this page was at the start.">
+        <tk:SettingsCard Header="Original sound" Description="Puts every setting on this page back to its start value.">
           <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE7A7;"/></tk:SettingsCard.HeaderIcon>
           <Button Content="Reset" MinWidth="96" Click="OnReset" IsEnabled="{x:Bind CanReset(Voice.Settings), Mode=OneWay}" AutomationProperties.Name="Reset all microphone settings"/>
         </tk:SettingsCard>

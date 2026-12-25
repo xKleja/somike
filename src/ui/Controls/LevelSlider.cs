@@ -19,6 +19,8 @@ public sealed partial class LevelSlider : Slider
 
     public LevelSlider()
     {
+        // Implicit styles are not applied to subclasses: without this it gets the old Windows 10 look.
+        Style = (Style)Application.Current.Resources["DefaultSliderStyle"];
         var queue = DispatcherQueue.GetForCurrentThread();
         send = Timer(queue, 40, () => { if (unsent && (SendWhileDragging || !held)) Flush(); });
         settle = Timer(queue, 400, ApplyEngineValue);

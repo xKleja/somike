@@ -7,9 +7,10 @@ namespace Somike.Pages;
 /// <summary>Sentences about setup and repair, shared by the setup screen and the repair dialog.</summary>
 public static class SetupText
 {
-    public const string AntiCheat = "Nobody can promise how anti-cheat software treats audio tools.";
+    public const string AntiCheat = "Some anti-cheat software may object to audio tools.";
     public const string DriverEffectTitle = "Your microphone has its own effect";
-    public const string DriverEffect = "Its driver already adds one, for example noise suppression. Somike can run after it and keep it working. This is still experimental.";
+    public const string DriverEffectButton = "Set up after it";
+    public const string DriverEffect = "Its driver already adds one, for example noise suppression, so nothing was changed. Somike can be set up after that effect and keep it working. This is still experimental.";
 
     /// <summary>Which apps notice that Windows restarts its sound.</summary>
     public static string Interrupted(Preflight? check)

@@ -15,7 +15,7 @@ public sealed partial class MicPage : Page, INotifyPropertyChanged
     private static readonly SetupNotice Failed = new(InfoBarSeverity.Warning, "The microphone can't be opened",
         "It may be unplugged, or another app is using it alone. Somike keeps trying.");
     private static readonly SetupNotice EffectMissing = new(InfoBarSeverity.Warning, "Somike gets no answer from this microphone",
-        "These settings may do nothing until it is repaired.", NoticeAction.Repair, "Repair");
+        "Repair it to use the settings on this page again.", NoticeAction.Repair, "Repair");
 
     private static EngineClient Engine => App.Current.Engine;
     private static bool windowVisible = true;
@@ -61,6 +61,8 @@ public sealed partial class MicPage : Page, INotifyPropertyChanged
     public SetupNotice? Problem { get; private set; }
     public bool NeedsSetup { get; private set; }
     public bool IsReady { get; private set; }
+    /// <summary>False: others hear nothing, or the microphone as it is, whatever is set here.</summary>
+    public bool OthersHearLevel { get; private set; } = true;
 
     /// <summary>
     /// The main window calls this when it is shown, hidden, minimised or restored, whichever page is open.
@@ -87,11 +89,12 @@ public sealed partial class MicPage : Page, INotifyPropertyChanged
         NeedsSetup = state.View == "setup";
         IsReady = !NeedsSetup && state.Sources.Count > 0;  // no sources: the first state has not arrived
         Problem = Voice.Test switch { "noaccess" => NoAccess, "failed" => Failed, _ => effectMissing ? EffectMissing : null };
+        OthersHearLevel = !effectMissing && !state.Injector.EnhancementsOff && !state.MicMutedInWindows;
         PropertyChanged?.Invoke(this, new(null));
         applying = false;
         Watch(loaded && windowVisible && IsReady && host is { IsHostVisible: true });
         if (Problem == NoAccess || Problem == Failed) ShowNoLevel("No level right now");
-        else AdviceText.Text = advice.Text;
+        else ShowAdvice();
     }
 
     private void Watch(bool visible)
@@ -112,12 +115,18 @@ public sealed partial class MicPage : Page, INotifyPropertyChanged
         GateMeter.Clear();
     }
 
+    // Praise for the level would be wrong while others hear something else.
+    private void ShowAdvice() => AdviceText.Text =
+        Engine.State.MicMutedInWindows ? "Others can't hear your voice"
+        : !OthersHearLevel ? "Others hear the plain microphone, without the settings below"
+        : advice.Text;
+
     private void OnMeter(VoiceMeter meter)
     {
         if (!watching || Problem == NoAccess || Problem == Failed) return;
         VoiceMeter.Value = GateMeter.Value = meter.Live ? meter.Level : -100;
         OutputMeter.Value = meter.Live ? meter.Output : -100;
-        if (advice.Add(meter)) AdviceText.Text = advice.Text;
+        if (advice.Add(meter)) ShowAdvice();
         if (meter.EffectMissing == effectMissing) return;
         effectMissing = meter.EffectMissing;
         Refresh();

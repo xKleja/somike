@@ -10,25 +10,23 @@
       <StackPanel Visibility="{x:Bind ShowMain(View), Mode=OneWay}" Spacing="4">
         <pages:SetupNoticeBar/>
 
-        <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
-                CornerRadius="{ThemeResource ControlCornerRadius}" Padding="16,20,16,12">
+        <Border x:Name="Card" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
+                CornerRadius="{ThemeResource ControlCornerRadius}" Padding="16,20,16,12" SizeChanged="OnSpaceChanged">
           <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="16">
             <controls:AppIcon Source="{x:Bind View.App, Mode=OneWay}" Width="40" Height="40" VerticalAlignment="Top" Margin="0,4,0,0"/>
-            <StackPanel x:Name="StatusText" Grid.Column="1" MinHeight="48" VerticalAlignment="Center">
-              <TextBlock x:Name="StatusTitle" Text="{x:Bind View.Title, Mode=OneWay}" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap"
-                         MaxLines="2" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"/>
+            <StackPanel x:Name="StatusBlock" Grid.Column="1">
+              <TextBlock x:Name="StatusTitle" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
               <Grid ColumnDefinitions="Auto,*">
                 <FontIcon Glyph="&#xE7BA;" FontSize="14" Margin="0,3,6,0" VerticalAlignment="Top" Foreground="{ThemeResource SystemFillColorCautionBrush}"
                           Visibility="{x:Bind Show(View.Caution), Mode=OneWay}" AutomationProperties.AccessibilityView="Raw"/>
-                <TextBlock Grid.Column="1" Text="{x:Bind View.Detail, Mode=OneWay}" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"
-                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                <TextBlock Grid.Column="1" Text="{x:Bind View.Detail, Mode=OneWay}" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
               </Grid>
             </StackPanel>
             <Button x:Name="SwitchButton" Grid.Column="2" MinWidth="120" VerticalAlignment="Center" Click="OnSwitch"
                     Content="{x:Bind SwitchText(View.On), Mode=OneWay}" Style="{x:Bind SwitchStyle(View.On), Mode=OneWay}" IsEnabled="{x:Bind View.CanSwitch, Mode=OneWay}"/>
 
-            <Grid x:Name="Mixer" Grid.Row="2" Grid.ColumnSpan="3" ColumnDefinitions="Auto,*,48,Auto" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="4" Margin="0,12,0,0">
-              <TextBlock Text="Level" VerticalAlignment="Center"/>
+            <Grid Grid.Row="2" Grid.ColumnSpan="3" ColumnDefinitions="Auto,*,Auto,Auto" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="4" Margin="0,12,0,0">
+              <TextBlock x:Name="LevelLabel" Text="Level" VerticalAlignment="Center" SizeChanged="OnSpaceChanged"/>
               <controls:LevelMeter x:Name="Meter" Grid.Column="1" Minimum="0" Maximum="1" VerticalAlignment="Center"/>
               <TextBlock Grid.Row="1" Text="Volume" VerticalAlignment="Center"/>
               <controls:LevelSlider x:Name="Volume" Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="200" Neutral="100" SnapRange="5" SmallChange="5" LargeChange="25"
@@ -36,22 +34,24 @@
                                     EngineValue="{x:Bind Percent(View.Gain), Mode=OneWay}" UserChanged="OnVolume">
                 <controls:LevelSlider.ThumbToolTipValueConverter><controls:LevelFormat Unit="%"/></controls:LevelSlider.ThumbToolTipValueConverter>
               </controls:LevelSlider>
+              <!-- The widest value keeps the column, so the slider does not change its length while it is dragged. -->
+              <TextBlock Grid.Row="1" Grid.Column="2" Text="200%" Opacity="0" AutomationProperties.AccessibilityView="Raw"/>
               <TextBlock Grid.Row="1" Grid.Column="2" Text="{x:Bind controls:LevelFormat.Percent(Volume.Value), Mode=OneWay}" HorizontalTextAlignment="Right" VerticalAlignment="Center"/>
               <Button Grid.Row="1" Grid.Column="3" Style="{StaticResource SubtleButtonStyle}" Padding="8" Click="OnResetVolume"
                       IsEnabled="{x:Bind IsChanged(Volume.Value), Mode=OneWay}" AutomationProperties.Name="Reset volume to 100%" ToolTipService.ToolTip="Reset to 100%">
                 <FontIcon Glyph="&#xE7A7;" FontSize="16"/>
               </Button>
-              <TextBlock Grid.Row="2" Text="Microphone" VerticalAlignment="Center"/>
-              <pages:SetupMicPicker x:Name="MicPicker" Grid.Row="2" Grid.Column="1" HorizontalAlignment="Left" VerticalAlignment="Center" MaxWidth="320" ToolTipService.ToolTip="Choose the same one in your call or game"/>
+              <TextBlock x:Name="MicLabel" Grid.Row="2" Text="Microphone" VerticalAlignment="Center"/>
+              <pages:SetupMicPicker x:Name="MicPicker" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="3" HorizontalAlignment="Left" VerticalAlignment="Center" ToolTipService.ToolTip="Choose the same one in your call or game"/>
               <ToggleSwitch x:Name="ReplaceVoice" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="3" HorizontalAlignment="Right" MinWidth="0" OnContent="Replace my voice" OffContent="Replace my voice"
-                            IsOn="{x:Bind View.ReplaceVoice, Mode=OneWay}" Toggled="OnReplaceVoice" AutomationProperties.Name="Replace my voice"
-                            ToolTipService.ToolTip="While the app is sent, others hear only the app"/>
+                            IsOn="{x:Bind View.ReplaceVoice, Mode=OneWay}" Toggled="OnReplaceVoice" SizeChanged="OnSpaceChanged" AutomationProperties.Name="Replace my voice"
+                            ToolTipService.ToolTip="While Somike is sending, others hear only the app"/>
             </Grid>
           </Grid>
         </Border>
 
         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" Margin="0,16,0,4">
-          <TextBlock Text="App" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level2"/>
+          <TextBlock Text="App to send" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level2"/>
           <TextBlock Grid.Column="1" Text="Apps appear here once they play sound." Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                      VerticalAlignment="Bottom" HorizontalAlignment="Right" TextWrapping="Wrap"/>
         </Grid>
@@ -70,7 +70,7 @@
               <DataTemplate x:DataType="pages:AppRow">
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Padding="0,6">
                   <controls:AppIcon Source="{x:Bind App, Mode=OneWay}" Width="24" Height="24"/>
-                  <TextBlock Grid.Column="1" Text="{x:Bind App.Name, Mode=OneWay}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="1" Margin="6,0,0,0" Text="{x:Bind App.Name, Mode=OneWay}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                   <TextBlock Grid.Column="2" Text="{x:Bind Status, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center"/>
                 </Grid>
               </DataTemplate>
@@ -78,29 +78,31 @@
           </ListView>
         </Border>
 
-        <tk:SettingsCard Header="Soundboard" Description="Play short sounds into your microphone." IsClickEnabled="True" Click="OnSoundboard" Margin="0,16,0,0">
+        <tk:SettingsCard Header="Soundboard" Description="Send short sounds to your microphone." IsClickEnabled="True" Click="OnSoundboard" Margin="0,16,0,0">
           <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE8D6;"/></tk:SettingsCard.HeaderIcon>
         </tk:SettingsCard>
       </StackPanel>
     </StackPanel>
     </Grid>
+    <!-- Chosen in OnSpaceChanged by what fits: large text needs the narrow form in a wide window too. -->
     <VisualStateManager.VisualStateGroups>
       <VisualStateGroup>
-        <VisualState>
-          <VisualState.StateTriggers><AdaptiveTrigger MinWindowWidth="641"/></VisualState.StateTriggers>
-        </VisualState>
-        <VisualState>
-          <VisualState.StateTriggers><AdaptiveTrigger MinWindowWidth="0"/></VisualState.StateTriggers>
+        <VisualState x:Name="ButtonBeside"/>
+        <VisualState x:Name="ButtonBelow">
           <VisualState.Setters>
-            <!-- Two lines for the title and one for the detail, so the button stays put when the state changes. -->
-            <Setter Target="StatusText.MinHeight" Value="76"/>
-            <Setter Target="StatusText.(Grid.ColumnSpan)" Value="2"/>
+            <Setter Target="StatusBlock.(Grid.ColumnSpan)" Value="2"/>
             <Setter Target="SwitchButton.(Grid.Row)" Value="1"/>
             <Setter Target="SwitchButton.(Grid.Column)" Value="0"/>
             <Setter Target="SwitchButton.(Grid.ColumnSpan)" Value="3"/>
             <Setter Target="SwitchButton.HorizontalAlignment" Value="Stretch"/>
             <Setter Target="SwitchButton.Margin" Value="0,12,0,0"/>
-            <Setter Target="MicPicker.(Grid.ColumnSpan)" Value="3"/>
+          </VisualState.Setters>
+        </VisualState>
+      </VisualStateGroup>
+      <VisualStateGroup>
+        <VisualState x:Name="VoiceBeside"/>
+        <VisualState x:Name="VoiceBelow">
+          <VisualState.Setters>
             <Setter Target="ReplaceVoice.(Grid.Row)" Value="3"/>
             <Setter Target="ReplaceVoice.HorizontalAlignment" Value="Left"/>
           </VisualState.Setters>

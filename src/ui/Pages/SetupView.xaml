@@ -3,37 +3,47 @@
   <Grid>
     <StackPanel Visibility="{x:Bind Show(HasMic), Mode=OneWay}" Spacing="4">
       <TextBlock TextWrapping="Wrap" Margin="0,0,0,12" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                 Text="Somike plays an app's sound through your microphone, so people in calls and games hear it too. It needs to be set up once for each microphone."/>
+                 Text="Somike sends an app's sound to your microphone, so people in calls and games hear it too. It is set up once on each microphone."/>
+      <InfoBar x:Name="Result" IsOpen="False" IsClosable="False" Visibility="{x:Bind Result.IsOpen, Mode=OneWay}">
+        <InfoBar.ActionButton><Button x:Name="ResultButton" Click="OnResultAction"/></InfoBar.ActionButton>
+      </InfoBar>
       <tk:SettingsCard Header="Microphone" Description="Choose the same one in your call or game.">
         <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE720;"/></tk:SettingsCard.HeaderIcon>
-        <pages:SetupMicPicker/>
+        <pages:SetupMicPicker Width="320"/>
       </tk:SettingsCard>
 
       <TextBlock Text="What happens" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,20,0,4" AutomationProperties.HeadingLevel="Level2"/>
-      <tk:SettingsCard Header="Windows asks for permission once" Description="{x:Bind pages:SetupText.Permission(Check), Mode=OneWay}">
-        <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xEA18;"/></tk:SettingsCard.HeaderIcon>
-      </tk:SettingsCard>
-      <tk:SettingsCard Header="Sound pauses for a moment" Description="{x:Bind pages:SetupText.Interrupted(Check), Mode=OneWay}">
-        <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE769;"/></tk:SettingsCard.HeaderIcon>
-      </tk:SettingsCard>
-      <tk:SettingsCard Header="Close games first" Description="{x:Bind pages:SetupText.AntiCheat}">
-        <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE7FC;"/></tk:SettingsCard.HeaderIcon>
-      </tk:SettingsCard>
-      <tk:SettingsCard Header="You can undo everything" Description="Removing Somike in its settings puts the microphone back as it was.">
-        <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE7A7;"/></tk:SettingsCard.HeaderIcon>
-      </tk:SettingsCard>
+      <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
+              CornerRadius="{ThemeResource ControlCornerRadius}" Padding="18,16,16,16">
+        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="20" RowSpacing="16">
+          <FontIcon Glyph="&#xEA18;" FontSize="20" VerticalAlignment="Top" Margin="0,8,0,0"/>
+          <StackPanel Grid.Column="1">
+            <TextBlock Text="Windows asks for permission once" TextWrapping="Wrap"/>
+            <TextBlock Text="{x:Bind pages:SetupText.Permission(Check), Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+          </StackPanel>
+          <FontIcon Grid.Row="1" Glyph="&#xE769;" FontSize="20" VerticalAlignment="Top" Margin="0,8,0,0"/>
+          <StackPanel Grid.Row="1" Grid.Column="1">
+            <TextBlock Text="Sound pauses for a moment" TextWrapping="Wrap"/>
+            <TextBlock Text="{x:Bind pages:SetupText.Interrupted(Check), Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+          </StackPanel>
+          <FontIcon Grid.Row="2" Glyph="&#xE7FC;" FontSize="20" VerticalAlignment="Top" Margin="0,8,0,0"/>
+          <StackPanel Grid.Row="2" Grid.Column="1">
+            <TextBlock Text="Close games first" TextWrapping="Wrap"/>
+            <TextBlock Text="{x:Bind pages:SetupText.AntiCheat}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+          </StackPanel>
+          <FontIcon Grid.Row="3" Glyph="&#xE7A7;" FontSize="20" VerticalAlignment="Top" Margin="0,8,0,0"/>
+          <StackPanel Grid.Row="3" Grid.Column="1">
+            <TextBlock Text="You can undo everything" TextWrapping="Wrap"/>
+            <TextBlock Text="Removing Somike in its settings puts the microphone back as it was." Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+          </StackPanel>
+        </Grid>
+      </Border>
 
-      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16" Margin="0,16,0,8" MinHeight="40">
+      <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="16" Margin="0,16,0,0" MinHeight="40">
         <Button x:Name="StartButton" Content="Set up" MinWidth="120" Style="{StaticResource AccentButtonStyle}" Click="OnStart"/>
-        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="6" Visibility="{x:Bind Show(Busy), Mode=OneWay}">
-          <TextBlock x:Name="BusyText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
-          <ProgressBar IsIndeterminate="{x:Bind Busy, Mode=OneWay}" MaxWidth="320" HorizontalAlignment="Stretch" AutomationProperties.Name="Setting up"/>
-        </StackPanel>
+        <ProgressRing Grid.Column="1" Width="20" Height="20" IsActive="{x:Bind Busy, Mode=OneWay}" Visibility="{x:Bind Show(Busy), Mode=OneWay}" AutomationProperties.Name="Setting up"/>
+        <TextBlock x:Name="BusyText" Grid.Column="2" VerticalAlignment="Center" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" Visibility="{x:Bind Show(Busy), Mode=OneWay}"/>
       </Grid>
-      <!-- Below the button, so it never moves anything the user is about to click. -->
-      <InfoBar x:Name="Result" IsOpen="False" IsClosable="False">
-        <InfoBar.ActionButton><Button x:Name="DriverEffectButton" Content="Run after it" Click="OnUseDriverEffect"/></InfoBar.ActionButton>
-      </InfoBar>
     </StackPanel>
 
     <StackPanel Visibility="{x:Bind Show(NoMic), Mode=OneWay}" HorizontalAlignment="Center" Margin="0,96,0,0" Spacing="8">
