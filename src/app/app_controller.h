@@ -14,6 +14,7 @@
 #include <cstdint>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -81,11 +82,9 @@ public:
 
     // --- queries --------------------------------------------------------------------
     [[nodiscard]] const std::wstring& selected_microphone_id() const noexcept { return mic_id_; }
-    [[nodiscard]] std::wstring selected_microphone_name() const;
+    // Empty for an id that is not an active microphone.
+    [[nodiscard]] std::wstring MicrophoneName(const std::wstring& id) const;
     [[nodiscard]] const std::vector<SourceEntry>& sources() const noexcept { return sources_; }
-    [[nodiscard]] bool live_requested() const noexcept { return live_requested_; }
-    [[nodiscard]] LivePhase live_phase() const noexcept { return phase_; }
-    [[nodiscard]] std::wstring selected_source_name() const;
     [[nodiscard]] const core::InjectorStatus& injector() const noexcept { return injector_; }
     // Somike is set up on the selected microphone: routed audio and sounds reach it.
     [[nodiscard]] bool mic_ready() const noexcept;
@@ -131,6 +130,7 @@ private:
     std::map<std::wstring, SeenApp> seen_;        // source id -> app seen this session
 
     std::vector<core::AudioEndpoint> microphones_;
+    std::set<std::wstring> installed_mics_;  // ids Somike is set up on
     std::wstring mic_id_;
     bool mic_muted_ = false;
     core::InjectorStatus injector_{};

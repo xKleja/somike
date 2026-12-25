@@ -151,6 +151,14 @@ TEST_F(EngineAbiTest, AnswersCommandsAndKeepsSettings) {
     const json preflight = inbox.WaitFor("setup.preflight");
     ASSERT_TRUE(preflight.is_object());
     EXPECT_TRUE(preflight["usingMic"].is_array());
+
+    // An unknown microphone is refused before any helper could start.
+    api.post(engine, R"({"cmd":"uninstall","id":"\" --all"})");
+    const json result = inbox.WaitFor("setup.result");
+    ASSERT_TRUE(result.is_object());
+    EXPECT_EQ(result["action"], "uninstall");
+    EXPECT_EQ(result["id"], "\" --all");
+    EXPECT_EQ(result["outcome"], "failed");
     api.destroy(engine);
 
     std::ifstream file(data.path() / L"settings.ini");

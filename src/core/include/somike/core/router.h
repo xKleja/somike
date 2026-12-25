@@ -33,7 +33,6 @@ enum class RouterState { Stopped, Routing, Failed };
 struct RouterStatus {
     RouterState state = RouterState::Stopped;
     HRESULT error = S_OK;  // reason for RouterState::Failed
-    std::uint64_t frames_written = 0;
 };
 
 // Producer side of the routing pipeline:

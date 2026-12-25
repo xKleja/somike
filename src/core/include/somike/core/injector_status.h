@@ -17,8 +17,6 @@ struct InjectorStatus {
     std::wstring effect_pack;       // Windows effect pack selected for this mic; empty: none
     bool ring_available = false;    // shared ring exists (injector installed at least once)
     bool apo_alive = false;         // an APO instance reported in recently
-    std::uint64_t heartbeat_age_ms = 0;
-    dsp::ConsumerSnapshot consumer{};
 };
 
 // A consumer heartbeat younger than this means "the APO is loaded and

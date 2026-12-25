@@ -19,7 +19,7 @@ only changes.
 | `toast` | `text`, `tone`: `info` or `err` |
 | `app.settings` | `settings`: `liveHotkey` `{vk,mods,label}` (vk 0: none), `liveHotkeyFailed` (another program uses it). Also the answer to every `app.set`, even a refused one |
 | `setup.preflight` | `usingMic`: [names], `playing`: [names], `effectPack`: "" or e.g. "Voice Clarity", `enhancementsOff`, `driverEffect` |
-| `setup.result` | `action`: `install`/`uninstall`, `outcome`: `ok`/`cancelled`/`refused`/`failed`, `message` |
+| `setup.result` | `action`: `install`/`uninstall`, `id`: the microphone, `outcome`: `ok`/`cancelled`/`refused`/`failed`, `message` |
 | `mic.state` | `settings` `{gainDb,highPass,noiseSuppression,suppression,gate,gateDb,compressor,limiter}`, `monitor`, `test`: `off`/`running`/`noaccess`/`failed` |
 | `mic.meter` | `live,effect,effectMissing,level,output,reduction,speech,gateOpen,suppressing` (dB), ~20/s while `mic.visible` |
 | `sb.library` | `library`: `ready`, `settings` `{micVolume,monitor,monitorVolume,stopHotkey,stopHotkeyFailed}`, `sounds` [`{id,name,emoji,color,volume,durationMs,hotkey,hotkeyFailed,broken,credit}`] |
@@ -32,7 +32,7 @@ only changes.
 ```json
 { "view": "main|setup",
   "setup": { "busy": false, "message": "", "error": false },
-  "mics": [{ "id": "", "name": "Microphone (fifine Microphone)", "isDefault": true }],
+  "mics": [{ "id": "", "name": "Microphone (fifine Microphone)", "isDefault": true, "installed": true }],
   "micId": "", "micMutedInWindows": false,
   "injector": { "installed": true, "enhancementsOff": false, "needsUpdate": false,
                 "micInUse": false, "effectPack": "" },
@@ -46,7 +46,8 @@ only changes.
 `effectPack` is non-empty when a Windows effect pack (e.g. Voice Clarity) is selected on the
 microphone and may keep Somike from running; `setup` switches it off and removing Somike brings
 it back. While Somike is installed, a non-empty value means Windows selected one again: `setup`
-repairs that. `voiceChat` marks sources whose sound contains other people's voices (Discord,
+repairs that. `mics[].installed` says that Somike is set up on
+that microphone; `injector` describes the selected one. `voiceChat` marks sources whose sound contains other people's voices (Discord,
 Teams, ...): the UI warns that they would hear themselves. On the `system` source it is true
 while such an app is running; Windows cannot leave single apps out of "all system audio".
 
@@ -66,7 +67,7 @@ improve an installation that works.
 | `setMuteMic` | `value`: replace my voice with the app |
 | `setup.check` | asks for `setup.preflight`. Setup, repair and removal restart Windows Audio, which interrupts `usingMic` and `playing` |
 | `setup` | `strategy`: omitted or `composite` (after `refused`). Also repairs. The UI has confirmed already |
-| `uninstall` | the UI has confirmed already |
+| `uninstall` | `id`: optional, a microphone from `mics`; omitted: the selected one. The UI has confirmed already |
 | `refresh`, `openLogs` | |
 | `app.set` | `liveHotkey` `{vk,mods,label}` (vk 0 clears). Refused with an error `toast` if the key would break typing or a sound uses it |
 | `hotkey.capture` | `value`: true while the UI records a hotkey (global hotkeys pause) |

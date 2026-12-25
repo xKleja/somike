@@ -23,7 +23,7 @@ protected:
 
 // Records one microphone in shared mode on a dedicated MMCSS ("Audio")
 // thread, exactly as any other app would: after the endpoint's effects, so
-// with Somike's voice chain applied. Used by the "My mic" tab for its level
+// with Somike's voice chain applied. Used by the microphone page for its level
 // meter and "hear myself"; nothing is stored.
 //
 // Opening a microphone shows the Windows privacy indicator, and fails with

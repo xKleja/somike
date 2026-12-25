@@ -12,10 +12,11 @@ using nlohmann::json;
 UiState SampleState() {
     UiState s;
     s.installed = true;
-    s.mics = {{"{0.0.1.00000000}.{abc}", "Mikrofon (Corsair HS80)", true}};
+    s.mics = {{"{0.0.1.00000000}.{abc}", "Mikrofon (Corsair HS80)", true, true},
+              {"{0.0.1.00000000}.{def}", "Webcam", false, false}};
     s.mic_id = "{0.0.1.00000000}.{abc}";
     s.sources = {{"spotify.exe", "Spotify", "spotify.exe", true, true, false, false},
-                 {kSystemSourceId, "All system audio", "", true, true, true, true}};
+                 {"system", "All system audio", "", true, true, true, true}};
     s.source_id = "spotify.exe";
     s.live_on = true;
     s.live_phase = LivePhase::Waiting;
@@ -31,6 +32,8 @@ TEST(AppState, StateMessageMatchesTheUiContract) {
     EXPECT_EQ(s["view"], "main");
     EXPECT_EQ(s["micId"], "{0.0.1.00000000}.{abc}");
     EXPECT_EQ(s["mics"][0]["isDefault"], true);
+    EXPECT_EQ(s["mics"][0]["installed"], true);
+    EXPECT_EQ(s["mics"][1]["installed"], false);
     EXPECT_EQ(s["injector"]["installed"], true);
     EXPECT_EQ(s["injector"]["needsUpdate"], false);
     EXPECT_EQ(s["sources"][0]["id"], "spotify.exe");
@@ -109,9 +112,10 @@ TEST(AppState, SetupMessages) {
     EXPECT_EQ(check["enhancementsOff"], true);
     EXPECT_EQ(check["driverEffect"], false);
 
-    const json result = json::parse(SerializeSetupResult(SetupAction::Install, SetupOutcome::Refused, "why"));
+    const json result = json::parse(SerializeSetupResult(SetupAction::Install, "{mic}", SetupOutcome::Refused, "why"));
     EXPECT_EQ(result["type"], "setup.result");
     EXPECT_EQ(result["action"], "install");
+    EXPECT_EQ(result["id"], "{mic}");
     EXPECT_EQ(result["outcome"], "refused");
     EXPECT_EQ(result["message"], "why");
 }

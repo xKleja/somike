@@ -40,9 +40,14 @@ private:
     void SetCapturing(bool capturing);
     void RegisterLiveHotkey();
 
-    void RunSetup(app::SetupAction action, const std::string& strategy);
-    void OnSetupFinished(app::SetupAction action, const std::string& effect_pack,
-                         const core::ElevatedToolResult& result);
+    struct SetupJob {
+        app::SetupAction action;
+        std::wstring mic_id;
+        std::string mic_name;
+        std::string effect_pack;  // selected on the microphone before
+    };
+    void RunSetup(app::SetupAction action, const std::wstring& mic_id, const std::string& strategy);
+    void OnSetupFinished(const SetupJob& job, const core::ElevatedToolResult& result);
 
     void PushAll();
     void PushIcons();

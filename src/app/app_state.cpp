@@ -51,7 +51,7 @@ std::string SerializeStateMessage(const UiState& s) {
     }
     json mics = json::array();
     for (const UiMic& mic : s.mics) {
-        mics.push_back({{"id", mic.id}, {"name", mic.name}, {"isDefault", mic.is_default}});
+        mics.push_back({{"id", mic.id}, {"name", mic.name}, {"isDefault", mic.is_default}, {"installed", mic.installed}});
     }
     const json state = {
         {"view", s.setup_view ? "setup" : "main"},
@@ -112,9 +112,11 @@ std::string SerializePreflight(const SetupPreflight& p) {
                  {"driverEffect", p.driver_effect}});
 }
 
-std::string SerializeSetupResult(SetupAction action, SetupOutcome outcome, std::string_view message) {
+std::string SerializeSetupResult(SetupAction action, std::string_view mic_id, SetupOutcome outcome,
+                                 std::string_view message) {
     return Dump({{"type", "setup.result"},
                  {"action", action == SetupAction::Install ? "install" : "uninstall"},
+                 {"id", std::string(mic_id)},
                  {"outcome", ToString(outcome)},
                  {"message", std::string(message)}});
 }

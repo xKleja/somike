@@ -181,7 +181,6 @@ RouterStatus Router::status() const noexcept {
     RouterStatus status;
     status.state = state_.load();
     status.error = error_.load();
-    status.frames_written = frames_written_.load();
     return status;
 }
 

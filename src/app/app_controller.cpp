@@ -215,6 +215,14 @@ void AppController::RefreshSources() {
 
 void AppController::RefreshMicrophones() {
     microphones_ = core::EnumerateCaptureEndpoints();
+    installed_mics_.clear();
+    for (const core::AudioEndpoint& mic : microphones_) {
+        const auto id = installer::ParseEndpointId(mic.id);
+        if (id && installer::QueryInstallState(installer::ReadFxSnapshot(*id)) !=
+                      installer::InstallState::NotInstalled) {
+            installed_mics_.insert(mic.id);
+        }
+    }
     const auto has = [&](const std::wstring& id) {
         return !id.empty() && std::any_of(microphones_.begin(), microphones_.end(),
                                           [&](const core::AudioEndpoint& m) { return m.id == id; });
@@ -429,14 +437,9 @@ const SourceEntry* AppController::SelectedSource() const {
     return it == sources_.end() ? nullptr : &*it;
 }
 
-std::wstring AppController::selected_source_name() const {
-    const SourceEntry* source = SelectedSource();
-    return source != nullptr ? source->name : std::wstring{};
-}
-
-std::wstring AppController::selected_microphone_name() const {
+std::wstring AppController::MicrophoneName(const std::wstring& id) const {
     const auto it = std::find_if(microphones_.begin(), microphones_.end(),
-                                 [&](const core::AudioEndpoint& m) { return m.id == mic_id_; });
+                                 [&](const core::AudioEndpoint& m) { return m.id == id; });
     return it == microphones_.end() ? std::wstring{} : it->name;
 }
 
@@ -472,7 +475,7 @@ UiState AppController::BuildUiState() const {
     s.setup_error = setup_error_;
 
     for (const core::AudioEndpoint& mic : microphones_) {
-        s.mics.push_back({U8(mic.id), U8(mic.name), mic.is_default});
+        s.mics.push_back({U8(mic.id), U8(mic.name), mic.is_default, installed_mics_.contains(mic.id)});
     }
     s.mic_id = U8(mic_id_);
     s.mic_muted_in_windows = mic_muted_;

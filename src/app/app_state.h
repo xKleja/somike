@@ -14,12 +14,10 @@
 
 namespace somike::app {
 
-inline constexpr char kSystemSourceId[] = "system";
-
 struct UiSource {
-    std::string id;        // lower-case executable name, or kSystemSourceId
+    std::string id;        // lower-case executable name, or "system"
     std::string name;      // "Spotify"
-    std::string icon_key;  // key into the icons map (empty: letter avatar)
+    std::string icon_key;  // key into the icons map (empty: no icon)
     bool running = false;  // a process of this app exists
     bool active = false;   // currently producing sound
     bool system = false;   // the "All system audio" entry
@@ -30,6 +28,7 @@ struct UiMic {
     std::string id;
     std::string name;
     bool is_default = false;
+    bool installed = false;  // Somike is set up on this microphone
 };
 
 enum class LivePhase { Off, Live, Waiting, Error };
@@ -90,8 +89,8 @@ struct SetupPreflight {
 
 enum class SetupAction { Install, Uninstall };
 enum class SetupOutcome { Ok, Cancelled, Refused, Failed };
-[[nodiscard]] std::string SerializeSetupResult(SetupAction action, SetupOutcome outcome,
-                                               std::string_view message);
+[[nodiscard]] std::string SerializeSetupResult(SetupAction action, std::string_view mic_id,
+                                               SetupOutcome outcome, std::string_view message);
 
 // The "strategy" of a "setup" command, "" if omitted.
 [[nodiscard]] std::string ParseStrategy(std::string_view json);

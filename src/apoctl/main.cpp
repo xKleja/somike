@@ -56,6 +56,7 @@ enum ExitCode : int {
     kExitUsage = 2,
     kExitRefused = 3,        // plan refused; choose an explicit --strategy
     kExitNeedsElevation = 4,
+    kExitNeedsReboot = 5,    // done, but Windows Audio could not be restarted
 };
 
 // Console + report sink.
@@ -137,7 +138,8 @@ void PrintUsage(Output& out) {
     out.Line(L"  --report <file>   also write all output to <file> (UTF-8)");
     out.Line();
     out.Line(L"install/uninstall/restart-audio require an elevated (administrator) prompt.");
-    out.Line(L"Exit codes: 0 ok, 1 failure, 2 usage, 3 refused (pick --strategy), 4 needs elevation");
+    out.Line(L"Exit codes: 0 ok, 1 failure, 2 usage, 3 refused (pick --strategy), 4 needs elevation,");
+    out.Line(L"            5 done, but Windows Audio could not be restarted: reboot");
 }
 
 std::optional<Options> ParseArguments(int argc, wchar_t** argv, Output& out) {
@@ -253,11 +255,12 @@ std::wstring DescribeEdit(const inst::RegistryEdit& edit) {
     return {};
 }
 
-void FinishWithRestart(bool restart, Output& out) {
+// False if Windows Audio did not come back by itself.
+bool FinishWithRestart(bool restart, Output& out) {
     if (!restart) {
         out.Line(L"Restart the Windows Audio service (or reboot) for the change to take effect,");
         out.Line(L"e.g. re-run with --restart-audio.");
-        return;
+        return true;
     }
     out.Line(L"Restarting Windows Audio (all audio pauses briefly)...");
     inst::Report report;
@@ -267,6 +270,7 @@ void FinishWithRestart(bool restart, Output& out) {
         out.Line(L"Could not restart the audio service: " + win32::FormatHResult(hr) +
                  L". Please reboot.");
     }
+    return SUCCEEDED(hr);
 }
 
 // --- commands ------------------------------------------------------------------
@@ -416,8 +420,7 @@ int CommandInstall(const Options& options, Output& out) {
             out.Line(L"Somike injector installed.");
             break;
     }
-    FinishWithRestart(options.restart_audio, out);
-    return kExitOk;
+    return FinishWithRestart(options.restart_audio, out) ? kExitOk : kExitNeedsReboot;
 }
 
 int CommandUninstall(const Options& options, Output& out) {
@@ -461,13 +464,10 @@ int CommandUninstall(const Options& options, Output& out) {
         }
     }
 
-    bool restart_pending = options.restart_audio;
+    bool restarted = true;
     if (options.all) {
         // Restart first so audiodg.exe unloads the DLL before we delete it.
-        if (restart_pending) {
-            FinishWithRestart(true, out);
-            restart_pending = false;
-        }
+        restarted = FinishWithRestart(options.restart_audio, out);
         inst::Report report;
         if (const HRESULT hr = inst::UnregisterApo(); FAILED(hr)) {
             out.Line(L"Could not remove COM registration: " + win32::FormatHResult(hr));
@@ -483,10 +483,10 @@ int CommandUninstall(const Options& options, Output& out) {
     }
 
     out.Line(exit_code == kExitOk ? L"Somike injector removed." : L"Removal finished with errors.");
-    if (restart_pending || !options.restart_audio) {
-        FinishWithRestart(restart_pending, out);
+    if (!options.all) {
+        restarted = FinishWithRestart(options.restart_audio, out);
     }
-    return exit_code;
+    return exit_code == kExitOk && !restarted ? kExitNeedsReboot : exit_code;
 }
 
 // Used by the setup program after replacing an APO DLL that audiodg.exe had

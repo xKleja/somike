@@ -56,6 +56,8 @@ SourceAnswer FetchCatalog(const std::string& name, const std::string& url, const
         answer.error = "Can't reach " + name + ". Check your internet connection.";
     } else if (response.status == 429) {
         answer.error = "Too many searches on " + name + ". Wait a minute, then try again.";
+    } else if (response.status == 401 || response.status == 403) {
+        answer.error = name + " does not allow searches from apps at the moment.";
     } else if (response.status != 200) {
         answer.error = std::format("{} is not available right now (HTTP {}).", name, response.status);
     } else {

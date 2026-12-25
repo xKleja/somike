@@ -53,11 +53,11 @@ InjectorStatus QueryInjectorStatus(const std::wstring& endpoint_id,
 
     if (consumer) {
         status.ring_available = true;
-        status.consumer = *consumer;
         if (consumer->heartbeat_ms != 0) {
             const std::uint64_t now = ::GetTickCount64();
-            status.heartbeat_age_ms = now > consumer->heartbeat_ms ? now - consumer->heartbeat_ms : 0;
-            status.apo_alive = status.heartbeat_age_ms < kApoAliveThresholdMs;
+            const std::uint64_t then = consumer->heartbeat_ms;
+            // Far in the future: left behind before a reboot.
+            status.apo_alive = (now > then ? now - then : then - now) < kApoAliveThresholdMs;
         }
     }
     return status;

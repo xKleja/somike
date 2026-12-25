@@ -66,14 +66,22 @@ HRESULT RestartAudioService(Report& report) {
             return HRESULT_FROM_WIN32(error);
         }
     }
-    if (const HRESULT hr = WaitForState(service.get(), SERVICE_STOPPED, 20000); FAILED(hr)) {
-        return hr;
+    // From here on the PC has no sound until the service runs again, so keep
+    // trying to start it, also if stopping took too long.
+    HRESULT hr = WaitForState(service.get(), SERVICE_STOPPED, 20000);
+    for (int attempt = 0; attempt < 10; ++attempt) {
+        if (::StartServiceW(service.get(), 0, nullptr) ||
+            ::GetLastError() == ERROR_SERVICE_ALREADY_RUNNING) {
+            hr = WaitForState(service.get(), SERVICE_RUNNING, 5000);
+            if (SUCCEEDED(hr)) {
+                break;
+            }
+        } else {
+            hr = win32::LastErrorAsHResult();
+            ::Sleep(1000);
+        }
     }
-    if (!::StartServiceW(service.get(), 0, nullptr) &&
-        ::GetLastError() != ERROR_SERVICE_ALREADY_RUNNING) {
-        return win32::LastErrorAsHResult();
-    }
-    if (const HRESULT hr = WaitForState(service.get(), SERVICE_RUNNING, 20000); FAILED(hr)) {
+    if (FAILED(hr)) {
         return hr;
     }
     report.emplace_back(L"Windows Audio service restarted.");

@@ -25,7 +25,9 @@ constexpr UINT kTickMs = 250;
 constexpr UINT_PTR kMeterTimer = 2;  // only while a level is on screen
 constexpr UINT kMeterMs = 50;
 constexpr int kLiveHotkeyId = 1;
-constexpr DWORD kExitRefused = 3;  // somike-apoctl: would displace a driver effect
+// Exit codes of somike-apoctl.
+constexpr DWORD kExitRefused = 3;      // would displace a driver effect
+constexpr DWORD kExitNeedsReboot = 5;  // done, but Windows Audio could not be restarted
 
 std::string LastLine(std::string_view report) {
     report = text::Trim(report);
@@ -109,9 +111,9 @@ void EngineSession::HandleCommand(const std::string& json) {
     } else if (cmd == "setup.check") {
         Send(app::SerializePreflight(controller_.CheckSetup()));
     } else if (cmd == "setup") {
-        RunSetup(SetupAction::Install, app::ParseStrategy(json));
+        RunSetup(SetupAction::Install, controller_.selected_microphone_id(), app::ParseStrategy(json));
     } else if (cmd == "uninstall") {
-        RunSetup(SetupAction::Uninstall, {});
+        RunSetup(SetupAction::Uninstall, id.empty() ? controller_.selected_microphone_id() : id, {});
     } else if (cmd == "app.set") {
         OnLiveHotkey(json);
     } else if (cmd == "hotkey.capture" && command->flag) {
@@ -319,23 +321,23 @@ void EngineSession::PushIcons() {
 // ---------------------------------------------------------------------------
 // setup (elevated)
 // ---------------------------------------------------------------------------
-void EngineSession::RunSetup(SetupAction action, const std::string& strategy) {
+void EngineSession::RunSetup(SetupAction action, const std::wstring& mic_id, const std::string& strategy) {
     if (setup_running_) {
         return;
     }
-    const std::wstring mic = controller_.selected_microphone_id();
-    if (!installer::ParseEndpointId(mic)) {
-        Send(app::SerializeSetupResult(action, SetupOutcome::Failed,
-                                             "No microphone found. Plug one in and try again."));
+    const std::wstring name = controller_.MicrophoneName(mic_id);
+    if (name.empty() || !installer::ParseEndpointId(mic_id)) {
+        Send(app::SerializeSetupResult(action, text::ToUtf8(mic_id), SetupOutcome::Failed,
+                                       "This microphone is not connected. Plug it in and try again."));
         return;
     }
     const bool install = action == SetupAction::Install;
-    std::vector<std::wstring> arguments = {install ? L"install" : L"uninstall", L"--endpoint", mic,
+    std::vector<std::wstring> arguments = {install ? L"install" : L"uninstall", L"--endpoint", mic_id,
                                            L"--restart-audio"};
     if (install && strategy == "composite") {
         arguments.insert(arguments.end(), {L"--strategy", L"composite"});
     }
-    if (!install) {
+    if (!install && mic_id == controller_.selected_microphone_id()) {
         controller_.SetLive(false);
     }
     setup_running_ = true;
@@ -344,8 +346,8 @@ void EngineSession::RunSetup(SetupAction action, const std::string& strategy) {
     // Nobody waits for this thread: the permission prompt may stay open for as
     // long as the user likes, also after Somike was closed.
     PinModule();
-    const std::string effect_pack = text::ToUtf8(controller_.injector().effect_pack);
-    std::thread([engine = host_.weak_from_this(), owner = owner_, action, effect_pack, arguments] {
+    const SetupJob job{action, mic_id, ShortDeviceName(name), text::ToUtf8(controller_.injector().effect_pack)};
+    std::thread([engine = host_.weak_from_this(), owner = owner_, job, arguments] {
         core::ElevatedToolResult result;
         try {
             // ShellExecuteEx (UAC) wants an STA on the calling thread.
@@ -355,15 +357,13 @@ void EngineSession::RunSetup(SetupAction action, const std::string& strategy) {
             result.hr = E_OUTOFMEMORY;
         }
         if (const auto running = engine.lock()) {
-            running->Run([action, effect_pack, result](EngineSession& session) {
-                session.OnSetupFinished(action, effect_pack, result);
-            });
+            running->Run([job, result](EngineSession& session) { session.OnSetupFinished(job, result); });
         }
     }).detach();
 }
 
-void EngineSession::OnSetupFinished(SetupAction action, const std::string& effect_pack,
-                                    const core::ElevatedToolResult& result) {
+void EngineSession::OnSetupFinished(const SetupJob& job, const core::ElevatedToolResult& result) {
+    const bool install = job.action == SetupAction::Install;
     setup_running_ = false;
     if (!result.report.empty()) {
         log::Info(L"somike-apoctl (exit {}):\n{}", result.exit_code, text::FromUtf8(result.report));
@@ -377,31 +377,30 @@ void EngineSession::OnSetupFinished(SetupAction action, const std::string& effec
         message = "Nothing was changed. Somike needs the Windows permission once.";
     } else if (FAILED(result.hr)) {
         message = "Could not run the setup helper: " + text::ToUtf8(win32::FormatHResult(result.hr));
-    } else if (action == SetupAction::Install && result.exit_code == kExitRefused) {
+    } else if (install && result.exit_code == kExitRefused) {
         outcome = SetupOutcome::Refused;
         message = "This microphone already uses an audio effect from its driver, for example noise "
                   "suppression. Somike can run right after it and keep it working.";
-    } else if (result.exit_code != 0) {
+    } else if (result.exit_code != 0 && result.exit_code != kExitNeedsReboot) {
         message = LastLine(result.report);
         if (message.empty()) {
             message = "Setup failed. The log has the details.";
         }
     } else {
         outcome = SetupOutcome::Ok;
-        const std::string mic = ShortDeviceName(controller_.selected_microphone_name());
-        if (action == SetupAction::Uninstall) {
-            message = "Somike was removed from " + mic + ".";
-        } else {
-            message = "Connected to " + mic + ".";
-            if (!effect_pack.empty() && controller_.injector().effect_pack.empty()) {
-                message += " " + effect_pack + " is off for this microphone until you remove Somike.";
-            }
+        message = (install ? "Connected to " : "Somike was removed from ") + job.mic_name + ".";
+        if (install && !job.effect_pack.empty() && job.mic_id == controller_.selected_microphone_id() &&
+            controller_.injector().effect_pack.empty()) {
+            message += " " + job.effect_pack + " is off for this microphone until you remove Somike.";
         }
+    }
+    if (outcome == SetupOutcome::Ok && result.exit_code == kExitNeedsReboot) {
+        message += " Restart your PC to finish: Windows Audio did not restart.";
     }
     const bool failed = outcome == SetupOutcome::Failed;
     controller_.SetSetupProgress(false, failed ? text::FromUtf8(message) : std::wstring{}, failed);
     PushAll();  // the state first, so the UI shows the result on the right page
-    Send(app::SerializeSetupResult(action, outcome, message));
+    Send(app::SerializeSetupResult(job.action, text::ToUtf8(job.mic_id), outcome, message));
 }
 
 }  // namespace somike::engine
