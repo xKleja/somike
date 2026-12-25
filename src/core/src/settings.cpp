@@ -5,6 +5,8 @@
 
 #include <algorithm>
 #include <charconv>
+#include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <string>
 
@@ -40,7 +42,37 @@ bool ParseBool(std::string_view value, bool fallback) {
 float ParseFloat(std::string_view value, float fallback) {
     float number = 0.0f;
     const auto [end, error] = std::from_chars(value.data(), value.data() + value.size(), number);
-    return error == std::errc{} && end == value.data() + value.size() ? number : fallback;
+    return error == std::errc{} && end == value.data() + value.size() && std::isfinite(number) ? number : fallback;
+}
+
+std::uint32_t ParseUint(std::string_view value) {
+    std::uint32_t number = 0;
+    const auto [end, error] = std::from_chars(value.data(), value.data() + value.size(), number);
+    return error == std::errc{} && end == value.data() + value.size() ? number : 0xFFFFFFFFu;
+}
+
+// "vk,mods,label"; empty means no hotkey, anything invalid keeps `fallback`.
+Hotkey ParseHotkey(std::string_view value, const Hotkey& fallback) {
+    if (value.empty()) {
+        return {};
+    }
+    const auto first = value.find(',');
+    const auto second = first == std::string_view::npos ? first : value.find(',', first + 1);
+    if (second == std::string_view::npos) {
+        return fallback;
+    }
+    Hotkey hotkey;
+    hotkey.vk = ParseUint(value.substr(0, first));
+    hotkey.mods = ParseUint(value.substr(first + 1, second - first - 1));
+    hotkey.label = value.substr(second + 1);
+    return IsAllowedHotkey(hotkey.vk, hotkey.mods) ? hotkey : fallback;
+}
+
+std::string SerializeHotkey(const Hotkey& hotkey) {
+    if (hotkey.empty()) {
+        return {};
+    }
+    return std::to_string(hotkey.vk) + "," + std::to_string(hotkey.mods) + "," + hotkey.label;
 }
 
 const char* Bool(bool value) { return value ? "true" : "false"; }
@@ -76,11 +108,7 @@ Settings ParseSettings(std::string_view text) {
         } else if (key == "microphone") {
             settings.microphone_id = text::FromUtf8(value);
         } else if (key == "inject_gain") {
-            float gain = 0.0f;
-            const auto [end, error] = std::from_chars(value.data(), value.data() + value.size(), gain);
-            if (error == std::errc{} && end == value.data() + value.size()) {
-                settings.inject_gain = std::clamp(gain, kMinGain, kMaxGain);
-            }
+            settings.inject_gain = std::clamp(ParseFloat(value, settings.inject_gain), kMinGain, kMaxGain);
         } else if (key == "mute_microphone") {
             settings.mute_microphone = ParseBool(value, settings.mute_microphone);
         } else if (key == "voice_gain_db") {
@@ -99,6 +127,8 @@ Settings ParseSettings(std::string_view text) {
             settings.voice.compressor = ParseBool(value, settings.voice.compressor);
         } else if (key == "voice_limiter") {
             settings.voice.limiter = ParseBool(value, settings.voice.limiter);
+        } else if (key == "live_hotkey") {
+            settings.live_hotkey = ParseHotkey(value, settings.live_hotkey);
         }
     }
     settings.voice = dsp::SanitizeVoiceParams(settings.voice);
@@ -106,14 +136,11 @@ Settings ParseSettings(std::string_view text) {
 }
 
 std::string SerializeSettings(const Settings& settings) {
-    char gain[32];
-    std::snprintf(gain, sizeof(gain), "%.2f", static_cast<double>(settings.inject_gain));
-
     std::string text = "# Somike settings\n";
     text += "source=" + text::ToUtf8(settings.source_executable) + "\n";
     text += "microphone=" + text::ToUtf8(settings.microphone_id) + "\n";
-    text += std::string("inject_gain=") + gain + "\n";
-    text += std::string("mute_microphone=") + (settings.mute_microphone ? "true" : "false") + "\n";
+    text += "inject_gain=" + Fixed(settings.inject_gain, 2) + "\n";
+    text += std::string("mute_microphone=") + Bool(settings.mute_microphone) + "\n";
     const dsp::VoiceParams& v = settings.voice;
     text += "voice_gain_db=" + Fixed(v.gain_db, 1) + "\n";
     text += std::string("voice_high_pass=") + Bool(v.high_pass) + "\n";
@@ -123,6 +150,7 @@ std::string SerializeSettings(const Settings& settings) {
     text += "voice_gate_threshold_db=" + Fixed(v.gate_threshold_db, 1) + "\n";
     text += std::string("voice_compressor=") + Bool(v.compressor) + "\n";
     text += std::string("voice_limiter=") + Bool(v.limiter) + "\n";
+    text += "live_hotkey=" + SerializeHotkey(settings.live_hotkey) + "\n";
     return text;
 }
 

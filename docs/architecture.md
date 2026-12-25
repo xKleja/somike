@@ -4,8 +4,10 @@
 
 ```
 +--------------------------- user session -----------------------------+
-| somike.exe (unelevated)                                              |
-|   WebWindow (WebView2 UI) + SoundboardBridge (hotkeys, sb.* JSON)    |
+| Somike.exe (unelevated): WinUI 3 app (src/ui, C#)                    |
+|     |  JSON messages over a C ABI (engine-contract.md)               |
+| somike_engine.dll, on its own thread:                                |
+|   EngineSession (commands, hotkeys, setup) + SoundboardBridge        |
 |     -> AppController (UI-free app logic, settings)                   |
 |          |- Soundboard (library, decode cache, search, downloads)    |
 |          |     |- dsp::VoiceMixer  (5 ms fades)                      |
@@ -24,7 +26,7 @@
 |   driver -> EFX (endpoint fx): somike_apo.dll     |                  |
 |                              InjectorApo (COM)    |                  |
 |                                -> dsp::CaptureEffect                 |
-|                                  1. dsp::VoiceChain (own voice, "My mic")
+|                                  1. dsp::VoiceChain (the user's own voice)
 |                                  2. dsp::Injector |                  |
 |                                     |- dsp::RingReader  -------------+
 |                                     |- dsp::LinearResampler (rate + drift)
@@ -33,7 +35,8 @@
 
 somike-apoctl.exe (elevated via UAC, one-time):
   deploy DLL to %ProgramFiles%\Somike, register COM/APO, create ring file
-  with DACL, edit FxProperties with backup, restart Audiosrv.
+  with DACL, edit FxProperties with backup, restart Audiosrv. Reports back
+  through a named pipe.
 ```
 
 ## Modules
@@ -47,8 +50,9 @@ somike-apoctl.exe (elevated via UAC, one-time):
 | `somike::core` | Device + session enumeration, process-loopback capture, `Router` (ring producer, mixes the soundboard in), audio file decoding (Media Foundation), `RenderStream` (playback on the default device), settings, injector status, elevated-tool launcher | common, dsp, installer |
 | `somike_apo.dll` | COM APO shell around `dsp::CaptureEffect` | dsp, common |
 | `somike-apoctl.exe` | CLI: list/status/install/uninstall | core, installer |
-| `somike_app_core` | `AppController` (plug-and-play logic: app grouping by process tree, live state machine with auto re-attach), `app_state` (the UI JSON contract, unit-tested), icon cache; `Soundboard` (library file, imports, decode cache, Openverse and Myinstants catalogue, WinHTTP downloads, background `TaskRunner`) | core |
-| `somike.exe` | `WebWindow`: Win32 window hosting WebView2; serves the embedded HTML UI (`src/app/ui`) from `https://app.somike/` with a strict CSP, bridges JSON messages | app_core, WebView2 loader (static) |
+| `somike_app_core` | `AppController` (plug-and-play logic: app grouping by process tree, live state machine with auto re-attach), `app_state` (the UI's JSON messages, unit-tested), icon cache; `Soundboard` (library file, imports, decode cache, Openverse and Myinstants catalogue, WinHTTP downloads, background `TaskRunner`) and its `SoundboardBridge` | core |
+| `somike_engine.dll` | C ABI ([somike_engine.h](../src/engine/somike_engine.h)); `EngineThread` (apartment, message loop, command queue, lifetime), `EngineSession` (what each command does, what is reported when) | app_core |
+| `Somike.exe` (`src/ui`) | The WinUI 3 app. Never touches audio APIs | somike_engine.dll at run time |
 
 Rules of thumb: logic goes into the lowest layer that can hold it, and pure
 logic (planning, DSP, protocol, settings codec) is separated from I/O so it
@@ -70,19 +74,24 @@ can be tested without hardware or administrator rights.
   open for 1.5 s after the last sound. Exactly one of capture thread and pump
   writes at a time (`write_mutex_`).
 - **Soundboard**: decoding and downloads run on `TaskRunner` workers (COM MTA);
-  results come back to the UI thread through a window message. The monitor
+  results come back to the engine thread. The monitor
   output (`RenderStream`) opens on demand and closes after 3 s of silence.
-- **My mic** (`VoiceController`): publishes the voice settings when they
-  change and restores them if the ring has lost them. While the tab is
+- **Microphone page** (`VoiceController`): publishes the voice settings when they
+  change and restores them if the ring has lost them. While the page is
   on screen, a capture thread (`MicCapture`) keeps the selected microphone
   open and the UI gets levels every 50 ms; "hear myself" passes the audio to
-  a `RenderStream` through a lock-free FIFO. Both stop when the tab or window
+  a `RenderStream` through a lock-free FIFO. Both stop when the page or window
   is hidden.
-- **UI thread** (STA, required by WebView2): owns `AppController` and ticks it
-  every 250 ms (sources every 1.5 s, injector status every 1 s); pushes the UI
-  state as JSON only when it changed. `Router` start/stop/gain calls are
-  serialised by a mutex. The elevated installer runs on a worker thread and
-  reports back with a window message.
+- **Engine thread** (STA with a hidden message-only window): owns
+  `AppController` and ticks it every 250 ms (sources every 1.5 s, injector
+  status every 1 s, both six times slower while nobody looks and nothing is
+  live); pushes JSON only when it changed. Messages that arrive while a COM or
+  shell call pumps are put off, so state never changes underneath a caller.
+  `Router` calls are serialised by a mutex.
+- **Setup**: the elevated helper is awaited on a worker thread nobody waits
+  for, because the permission prompt can stay open for any time.
+  `somike_destroy` waits up to 8 s for the engine thread and then leaves it
+  behind silenced, so a stuck audio service cannot block the app's exit.
 - **Cross-process**: one producer, any number of consumers. Each APO instance
   (one per microphone: as the endpoint effect it runs before Windows splits
   the signal into the default/communications/raw streams) keeps its own read
@@ -95,6 +104,10 @@ can be tested without hardware or administrator rights.
 |---|---|
 | Ring file missing / unmappable / incompatible version | APO passes the mic through |
 | App not routing, crashed, or hung (heartbeat > 500 ms) | pass-through at full mic gain (a crash while "mute my voice" was on cannot leave the mic muted) |
+| The engine hangs | the audio threads notice that it stopped answering for 5 s, end the session, and continue when it answers again |
+| Crash or power loss while live, then a reboot | the ring file still says "streaming", but its heartbeat lies in the future of the restarted clock: ignored |
+| Another Windows account | has no access to the ring until it runs setup itself |
+| Windows selects an effect pack again (Voice Clarity) | reported as `effectPack`; setup repairs it |
 | No voice settings published, or a write in progress | no voice processing, or the previous settings |
 | Microphone format the noise suppression can't handle (over 8 channels, unusual rate) | only that stage is skipped |
 | An older APO is still loaded after an update | it ignores the voice settings; the app notices missing levels and offers **Repair** |
@@ -111,8 +124,6 @@ can be tested without hardware or administrator rights.
   program (Inno Setup, `packaging/somike.iss`) and every binary would be
   signed in `release.yml` before the smoke tests, e.g. with Azure Trusted
   Signing.
-- **Tray icon / start with Windows**: `AppController` is UI-free, so a tray
-  front-end is additive.
 - **Multiple sources mixed**: the soundboard already shares the ring with the
   routed app (ADR 0006); several `LoopbackCapture` instances could join the
   same mix.

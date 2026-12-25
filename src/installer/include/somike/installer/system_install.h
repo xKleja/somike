@@ -34,10 +34,10 @@ using Report = std::vector<std::wstring>;
 [[nodiscard]] std::optional<std::wstring> RegisteredApoPath();
 
 // --- Shared ring file --------------------------------------------------------
-// Creates %ProgramData%\Somike\ring-v1.bin with a DACL that lets interactive
-// users write and the audio service (LOCAL SERVICE / NT SERVICE\AudioSrv)
-// read/write, and initialises its header.
-[[nodiscard]] HRESULT CreateRingFile(Report& report);
+// Creates %ProgramData%\Somike\ring-v1.bin, or repairs its permissions, and
+// initialises its header. The account `user_sid` gets access in addition to
+// the accounts that already have it (see ring_access.h).
+[[nodiscard]] HRESULT CreateRingFile(const std::wstring& user_sid, Report& report);
 [[nodiscard]] HRESULT DeleteRingFile(Report& report);
 
 // --- Endpoint configuration --------------------------------------------------

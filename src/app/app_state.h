@@ -1,33 +1,6 @@
-// The contract between the native app and the HTML UI (src/app/ui/app.js).
-//
-// Native -> UI (WebView2 PostWebMessageAsJson):
-//   {"type":"state","state":{...UiState...}}
-//   {"type":"icons","icons":{"spotify.exe":"data:image/png;base64,..."}}
-//   {"type":"toast","text":"...","tone":"info"|"err"}
-// UI -> native (chrome.webview.postMessage):
-//   {"cmd":"ready"|"toggleLive"|"setup"|"repair"|"uninstall"|"refresh"|"openLogs"}
-//   {"cmd":"selectSource","id":"spotify.exe"}   {"cmd":"selectMic","id":"{0.0.1...}"}
-//   {"cmd":"setGain","value":1.25}              {"cmd":"setMuteMic","value":true}
-//
-//
-// The "My mic" tab (src/app/ui/voice.js) has its own messages:
-// Native -> UI:
-//   {"type":"mic.state","settings":{"gainDb":0,"highPass":false,"noiseSuppression":false,
-//    "suppression":1,"gate":false,"gateDb":-50,"compressor":false,"limiter":true},
-//    "monitor":false,"test":"off"|"running"|"noaccess"|"failed"}                when it changes
-//   {"type":"mic.meter","live":true,"effect":true,"effectMissing":false,"level":-23.5,
-//    "output":-20.1,"reduction":3.2,"speech":0.9,"gateOpen":true,"suppressing":true}
-//                                                                 ~20x per second while visible
-// UI -> native:
-//   {"cmd":"mic.ready"}                         the tab's script runs: send mic.state
-//   {"cmd":"mic.set","settings":{"gainDb":3}}   any subset of the settings above
-//   {"cmd":"mic.recommended"}                   good defaults for voice chat (keeps the volume)
-//   {"cmd":"mic.reset"}                         back to the original microphone sound
-//   {"cmd":"mic.visible","value":true}          the tab is (not) on screen
-//   {"cmd":"mic.monitor","value":true}          "hear myself"
-//   {"cmd":"mic.openPrivacy"}                   Windows privacy settings for the microphone
-//
-// Pure (no Win32), so it is unit-tested. All strings are UTF-8.
+// The JSON messages of docs/engine-contract.md, except the soundboard's
+// ("sb.*", see soundboard_bridge.h). Pure (no Win32), so it is unit-tested.
+// All strings are UTF-8.
 #pragma once
 
 #include <map>
@@ -36,25 +9,26 @@
 #include <string_view>
 #include <vector>
 
+#include "somike/core/hotkey.h"
 #include "somike/dsp/voice_settings.h"
 
 namespace somike::app {
 
-inline constexpr char kSystemSourceId[] = "system";
-
 struct UiSource {
-    std::string id;        // lower-case executable name, or kSystemSourceId
+    std::string id;        // lower-case executable name, or "system"
     std::string name;      // "Spotify"
-    std::string icon_key;  // key into the icons map (empty: letter avatar)
+    std::string icon_key;  // key into the icons map (empty: no icon)
     bool running = false;  // a process of this app exists
     bool active = false;   // currently producing sound
     bool system = false;   // the "All system audio" entry
+    bool voice_chat = false;  // carries other people's voices: they would hear themselves
 };
 
 struct UiMic {
     std::string id;
     std::string name;
     bool is_default = false;
+    bool installed = false;  // Somike is set up on this microphone
 };
 
 enum class LivePhase { Off, Live, Waiting, Error };
@@ -71,8 +45,9 @@ struct UiState {
 
     bool installed = false;
     bool enhancements_off = false;
-    bool needs_update = false;  // 0.1.0 install that raw-mode apps (Discord) bypass
+    bool needs_update = false;  // running setup again would improve the installation
     bool mic_in_use = false;    // an app has the microphone open (APO alive)
+    std::string effect_pack;    // Windows effect pack selected on the microphone, "" if none
 
     std::vector<UiSource> sources;
     std::string source_id;
@@ -81,7 +56,6 @@ struct UiState {
     LivePhase live_phase = LivePhase::Off;
     std::string live_message;
 
-    float level = 0.0f;  // 0..1 peak of the routed audio
     float gain = 1.0f;
     bool mute_mic = false;
 };
@@ -89,18 +63,52 @@ struct UiState {
 [[nodiscard]] std::string SerializeStateMessage(const UiState& state);
 [[nodiscard]] std::string SerializeIconsMessage(const std::map<std::string, std::string>& icons);
 [[nodiscard]] std::string SerializeToastMessage(std::string_view text, bool error);
+[[nodiscard]] std::string SerializeLevelMessage(float level);  // 0..1
+
+// ---- app settings -----------------------------------------------------------
+
+struct UiAppSettings {
+    core::Hotkey live_hotkey;
+    bool live_hotkey_failed = false;  // another program owns the combination
+};
+[[nodiscard]] std::string SerializeAppSettings(const UiAppSettings& settings);
+
+// The "liveHotkey" of an "app.set" command; an empty hotkey clears it.
+[[nodiscard]] std::optional<core::Hotkey> ParseLiveHotkey(std::string_view json);
+
+// ---- setup ------------------------------------------------------------------
+
+struct SetupPreflight {
+    std::vector<std::string> using_mic;  // apps recording right now
+    std::vector<std::string> playing;    // apps playing right now
+    std::string effect_pack;
+    bool enhancements_off = false;
+    bool driver_effect = false;  // setup needs strategy "composite"
+};
+[[nodiscard]] std::string SerializePreflight(const SetupPreflight& preflight);
+
+enum class SetupAction { Install, Uninstall };
+enum class SetupOutcome { Ok, Cancelled, Refused, Failed };
+[[nodiscard]] std::string SerializeSetupResult(SetupAction action, std::string_view mic_id,
+                                               SetupOutcome outcome, std::string_view message);
+
+// The "strategy" of a "setup" command, "" if omitted.
+[[nodiscard]] std::string ParseStrategy(std::string_view json);
+
+// ---- commands ---------------------------------------------------------------
 
 struct UiCommand {
     std::string cmd;
     std::string id;
     std::optional<double> number;
     std::optional<bool> flag;
+    std::optional<double> hwnd;  // of "ready"
 };
 
 // Returns nullopt for malformed input (not JSON, no "cmd" string).
 [[nodiscard]] std::optional<UiCommand> ParseCommand(std::string_view json);
 
-// ---- "My mic" tab -----------------------------------------------------------
+// ---- microphone page --------------------------------------------------------
 
 // The app's own capture of the microphone (level meter, "hear myself").
 enum class MicTestState { Off, Running, NoAccess, Failed };

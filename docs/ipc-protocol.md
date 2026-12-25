@@ -18,13 +18,30 @@ Single source of truth in code:
 | Principal | Rights | Why |
 |---|---|---|
 | SYSTEM, Administrators | full | management |
-| INTERACTIVE (IU) | read + write | the app (producer), unelevated |
+| Each account that ran Somike's setup, by its own SID | read + write | the app (producer), unelevated |
 | LOCAL SERVICE (LS) | read + write | `audiodg.exe` runs as LOCAL SERVICE |
 | NT SERVICE\AudioSrv | read + write | service SID present in `audiodg.exe`'s token |
 
-The directory `%ProgramData%\Somike` grants Users read-only access, so
-unprivileged users cannot plant or replace the file. The DACL is protected
-(not inherited).
+Whoever can write to the ring can speak through the microphone, and whoever
+can read it can listen to the routed app. INTERACTIVE, which Somike 1.x used,
+let every logged-on account do both. Now setup adds the account that uses
+Somike: the app passes its SID to the elevated helper, so this also works when
+another person's administrator account answers the permission prompt. Accounts
+added earlier keep their access. A second user runs setup once more; until
+then the app shows its setup page. Programs running as the *same* user can
+still use the ring: they share that user's rights anyway. LOCAL SERVICE stays
+in the list because `audiodg.exe` runs under it, and whether the service SID
+alone is enough on every Windows version is not verified.
+
+Running setup or **Repair** replaces the permissions of a 1.x ring
+(`needsUpdate` in the engine contract).
+
+The directory `%ProgramData%\Somike` belongs to Administrators and grants
+Users read-only access. `%ProgramData%` lets any user create folders, so the
+helper does not trust what it finds: it refuses a link in place of the
+directory, deletes files that are links, have a second name or belong to
+somebody else, and sets owner and permissions through the open handle. The
+DACLs are protected (not inherited).
 
 ## Layout
 
@@ -78,14 +95,16 @@ Frame `n` lives at sample offset `(n & (capacity - 1)) * 2`.
 2. For each captured packet: copy frames at `write_frame` (wrapping), then
    `write_frame += n` (release), `heartbeat = now`.
 3. At least every 100 ms, even without audio: `heartbeat = now`.
-4. On stop: `state = Idle`.
+4. On stop, and when the app's controlling thread has not answered for 5 s:
+   `state = Idle`.
 
 ## Consumer algorithm (per APO instance)
 
 Private state: `phase` (Idle/Priming/Running), `read`, `session`.
 
 1. Inactive unless `magic`/`version`/format match, `state == Streaming` and
-   `now - heartbeat <= 500 ms`. Inactive means pass-through with mic gain 1.
+   `|now - heartbeat| <= 500 ms`. Inactive means pass-through with mic gain 1.
+   A heartbeat from the future is one from before a reboot.
 2. On first activity, session change, or `write < read`: `read = write`,
    phase Priming. Starting at `write` (not behind it) guarantees no stale
    audio from a previous session is ever replayed.

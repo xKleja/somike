@@ -1,6 +1,5 @@
-// UI-independent application logic. The window only renders BuildUiState()
-// and forwards user actions; nothing in this class touches HWNDs, so it can be
-// driven by the WebView UI, the global hotkey, command-line flags or tests.
+// The application logic behind the engine's messages. Nothing in here touches
+// HWNDs or JSON.
 //
 // Plug and play behaviour lives here:
 //   * sources are grouped per app and captured from the root of the app's
@@ -15,6 +14,7 @@
 #include <cstdint>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -39,18 +39,21 @@ struct SourceEntry {
     bool running = false;
     bool active = false;      // producing sound right now
     bool system = false;
+    bool voice_chat = false;  // see UiSource::voice_chat
 };
 
 class AppController {
 public:
-    explicit AppController(std::wstring settings_path);
+    AppController(std::wstring settings_path, std::wstring soundboard_directory);
     ~AppController();
     AppController(const AppController&) = delete;
     AppController& operator=(const AppController&) = delete;
 
-    // Periodic work, called ~4x per second on the UI thread.
+    // Periodic work, called ~4x per second on the engine thread.
     void Tick(std::uint64_t now_ms);
-    // Re-enumerate apps, microphones and the injector state right away.
+    // Nobody looks at the lists: enumerate apps and devices less often.
+    void SetVisible(bool visible);
+    // Re-enumerate apps, microphones and the installation right away.
     void RefreshNow();
 
     // --- user actions ------------------------------------------------------------
@@ -61,23 +64,27 @@ public:
     void SetMuteMicrophone(bool mute);
     void SelectMicrophone(const std::wstring& id);
 
-    // The "My mic" tab: applied at once in every app that uses a microphone
+    // The microphone page: applied at once in every app that uses a microphone
     // Somike is set up on, and kept while Somike is closed.
     void SetVoiceParams(const dsp::VoiceParams& params);
     [[nodiscard]] const dsp::VoiceParams& voice_params() const noexcept { return settings_.voice; }
     [[nodiscard]] VoiceController& voice() noexcept { return voice_; }
 
-    // One-time setup progress; the window runs the elevated installer.
+    // Refused with a user-facing reason ("" when set) if the key is unusable
+    // or belongs to a sound.
+    [[nodiscard]] std::string SetLiveHotkey(const core::Hotkey& hotkey);
+    [[nodiscard]] const core::Hotkey& live_hotkey() const noexcept { return settings_.live_hotkey; }
+
+    // What the user should know before Windows Audio restarts. Read-only.
+    [[nodiscard]] SetupPreflight CheckSetup() const;
+    // Setup progress; the engine session runs the elevated helper.
     void SetSetupProgress(bool busy, std::wstring message, bool error);
-    [[nodiscard]] bool setup_busy() const noexcept { return setup_busy_; }
 
     // --- queries --------------------------------------------------------------------
     [[nodiscard]] const std::wstring& selected_microphone_id() const noexcept { return mic_id_; }
-    [[nodiscard]] std::wstring selected_microphone_name() const;
+    // Empty for an id that is not an active microphone.
+    [[nodiscard]] std::wstring MicrophoneName(const std::wstring& id) const;
     [[nodiscard]] const std::vector<SourceEntry>& sources() const noexcept { return sources_; }
-    [[nodiscard]] bool live_requested() const noexcept { return live_requested_; }
-    [[nodiscard]] LivePhase live_phase() const noexcept { return phase_; }
-    [[nodiscard]] std::wstring selected_source_name() const;
     [[nodiscard]] const core::InjectorStatus& injector() const noexcept { return injector_; }
     // Somike is set up on the selected microphone: routed audio and sounds reach it.
     [[nodiscard]] bool mic_ready() const noexcept;
@@ -85,6 +92,8 @@ public:
     [[nodiscard]] Soundboard& soundboard() noexcept { return soundboard_; }
 
     [[nodiscard]] UiState BuildUiState() const;
+    // Level of the routed app audio (0..1) with a short fall time; call ~20x per second.
+    [[nodiscard]] float ReadLevel();
     void SaveSettings();
 
 private:
@@ -98,6 +107,7 @@ private:
     void RefreshMicrophones();
     void RefreshInjector();
     void UpdateRoute(std::uint64_t now_ms);
+    void MarkDirty();
     void StopRoute();
     [[nodiscard]] const SourceEntry* SelectedSource() const;
     [[nodiscard]] std::wstring CachedFriendlyName(const std::wstring& image_path,
@@ -120,9 +130,11 @@ private:
     std::map<std::wstring, SeenApp> seen_;        // source id -> app seen this session
 
     std::vector<core::AudioEndpoint> microphones_;
+    std::set<std::wstring> installed_mics_;  // ids Somike is set up on
     std::wstring mic_id_;
     bool mic_muted_ = false;
     core::InjectorStatus injector_{};
+    bool outdated_ = false;  // see core::InstallationOutdated()
 
     bool live_requested_ = false;
     LivePhase phase_ = LivePhase::Off;
@@ -131,6 +143,7 @@ private:
     std::uint64_t next_retry_ms_ = 0;
     float level_ = 0.0f;
 
+    bool visible_ = false;
     bool setup_busy_ = false;
     std::wstring setup_message_;
     bool setup_error_ = false;

@@ -155,5 +155,38 @@ TEST(SoundCatalog, CatalogIdsAreUuidsOrMyInstantsSlugs) {
     EXPECT_FALSE(IsValidCatalogId(""));
 }
 
+TEST(SoundCatalog, SearchRequestsGoOnlyToTheTwoApis) {
+    EXPECT_TRUE(IsAllowedSearchUrl(OpenverseSearchUrl("horn", 1)));
+    EXPECT_TRUE(IsAllowedSearchUrl(MyInstantsSearchUrl("horn", 1)));
+    EXPECT_FALSE(IsAllowedSearchUrl("https://cdn.freesound.org/x"));
+    EXPECT_FALSE(IsAllowedSearchUrl("http://api.openverse.org/v1/audio/"));
+}
+
+TEST(SoundCatalog, RedirectsStayOnAllowedHosts) {
+    const std::string from = "https://freesound.org/data/1.mp3";
+    EXPECT_EQ(ResolveRedirect(from, "https://cdn.freesound.org/1.mp3", IsAllowedDownloadUrl),
+              "https://cdn.freesound.org/1.mp3");
+    EXPECT_EQ(ResolveRedirect(from, "/other/1.mp3", IsAllowedDownloadUrl), "https://freesound.org/other/1.mp3");
+    EXPECT_EQ(ResolveRedirect(from, "//upload.wikimedia.org/1.mp3", IsAllowedDownloadUrl),
+              "https://upload.wikimedia.org/1.mp3");
+    for (const char* bad : {"", "http://cdn.freesound.org/1.mp3", "https://evil.example/1.mp3", "//evil.example/1.mp3",
+                            "/\\evil.example/1.mp3", "relative.mp3", "file:///C:/x.mp3", "https://127.0.0.1/x.mp3"}) {
+        EXPECT_FALSE(ResolveRedirect(from, bad, IsAllowedDownloadUrl)) << bad;
+    }
+}
+
+TEST(SoundCatalog, DownloadsMustLookLikeTheAnnouncedFileType) {
+    const std::string tail(16, '\0');
+    EXPECT_TRUE(LooksLikeAudio("ID3\x04" + tail, "mp3"));
+    EXPECT_TRUE(LooksLikeAudio("\xFF\xFB\x90" + tail, "mp3"));
+    EXPECT_TRUE(LooksLikeAudio("RIFF1234WAVEfmt " + tail, "wav"));
+    EXPECT_TRUE(LooksLikeAudio("fLaC" + tail, "flac"));
+    EXPECT_FALSE(LooksLikeAudio("<!DOCTYPE html><html>", "mp3"));
+    EXPECT_FALSE(LooksLikeAudio("RIFF1234AVI LIST" + tail, "wav"));
+    EXPECT_FALSE(LooksLikeAudio("fLaC" + tail, "mp3"));
+    EXPECT_FALSE(LooksLikeAudio("ID3", "mp3"));
+    EXPECT_FALSE(LooksLikeAudio("MZ" + tail, "exe"));
+}
+
 }  // namespace
 }  // namespace somike::app

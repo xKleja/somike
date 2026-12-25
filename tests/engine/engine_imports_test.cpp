@@ -1,6 +1,6 @@
-// somike.exe must start on every Windows 11 edition. Windows N editions have
-// no Media Foundation unless the Media Feature Pack is installed, so it may
-// only be delay-loaded (the soundboard then reports it per sound).
+// somike_engine.dll must load on every Windows 11 edition. Windows N editions
+// have no Media Foundation unless the Media Feature Pack is installed, so it
+// may only be delay-loaded (the soundboard then reports it per sound).
 #include <windows.h>
 
 #include <gtest/gtest.h>
@@ -12,13 +12,13 @@
 
 namespace {
 
-// somike.exe is built next to the test executable.
-std::wstring SomikeExePath() {
+// The DLL is built next to the test executable.
+std::wstring EnginePath() {
     wchar_t path[MAX_PATH];
     const DWORD length = ::GetModuleFileNameW(nullptr, path, MAX_PATH);
     std::wstring result(path, length);
     result.resize(result.find_last_of(L'\\') + 1);
-    return result + L"somike.exe";
+    return result + L"somike_engine.dll";
 }
 
 std::string Lower(std::string text) {
@@ -61,9 +61,9 @@ bool ReadImports(const std::wstring& path, Imports& out) {
 
 }  // namespace
 
-TEST(SomikeExeImports, MediaFoundationIsOnlyDelayLoaded) {
+TEST(EngineImports, MediaFoundationIsOnlyDelayLoaded) {
     Imports imports;
-    ASSERT_TRUE(ReadImports(SomikeExePath(), imports)) << "somike.exe not found next to the tests";
+    ASSERT_TRUE(ReadImports(EnginePath(), imports)) << "somike_engine.dll not found next to the tests";
     ASSERT_FALSE(imports.direct.empty());
     for (const char* dll : {"mfplat.dll", "mfreadwrite.dll"}) {
         EXPECT_EQ(std::ranges::count(imports.direct, dll), 0) << dll << " is imported directly";

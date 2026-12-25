@@ -30,6 +30,7 @@ real-time thread.
 - The memory manager may occasionally write dirty pages back to disk. The
   file is only 260 KB and pages are rewritten in place, so I/O is bounded
   and small.
-- Any interactive user of the machine can write to the ring (multi-user
-  machines can inject into each other's microphone). This is acceptable for a
-  desktop tool; documented. A future version could use per-user rings.
+- Any interactive user of the machine could write to the ring (multi-user
+  machines could inject into each other's microphone). Changed on 2026-12-25:
+  only accounts that ran setup have access, see
+  [ipc-protocol.md](../ipc-protocol.md#access-control).

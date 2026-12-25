@@ -10,6 +10,7 @@
 #include <windows.h>
 
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace somike::core {
@@ -40,6 +41,10 @@ struct ProcessEntry {
 // ("Spotify", "Google Chrome"); falls back to the file name without ".exe".
 [[nodiscard]] std::wstring FriendlyAppName(const std::wstring& image_path,
                                            const std::wstring& executable);
+
+// Pure: apps whose sound is mainly other people talking (Discord, Teams, ...).
+// Playing those into the microphone makes people hear themselves.
+[[nodiscard]] bool IsVoiceChatApp(std::wstring_view executable) noexcept;
 
 // Pure: "Spotify.exe" -> "Spotify".
 [[nodiscard]] std::wstring StripExeExtension(const std::wstring& executable);

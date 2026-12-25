@@ -1,6 +1,6 @@
 # ADR 0002: C++20, CMake, plain Win32 UI
 
-- Status: accepted
+- Status: accepted; the UI part is superseded by [ADR 0008](0008-native-ui-and-engine-dll.md)
 - Date: 2026-11-26
 
 ## Context

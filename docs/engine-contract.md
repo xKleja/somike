@@ -17,9 +17,9 @@ only changes.
 | `level` | `value` 0..1: routed app audio, ~20/s while live and `ui.visible` is true |
 | `icons` | `icons`: `{ "spotify.exe": "data:image/png;base64,..." }` (only new ones) |
 | `toast` | `text`, `tone`: `info` or `err` |
-| `app.settings` | `settings`: `liveHotkey` `{vk,mods,label}`, `liveHotkeyFailed`, `onlineSounds` |
+| `app.settings` | `settings`: `liveHotkey` `{vk,mods,label}` (vk 0: none), `liveHotkeyFailed` (another program uses it). Also the answer to every `app.set`, even a refused one |
 | `setup.preflight` | `usingMic`: [names], `playing`: [names], `effectPack`: "" or e.g. "Voice Clarity", `enhancementsOff`, `driverEffect` |
-| `setup.result` | `action`: `install`/`uninstall`, `outcome`: `ok`/`cancelled`/`refused`/`failed`, `message` |
+| `setup.result` | `action`: `install`/`uninstall`, `id`: the microphone, `outcome`: `ok`/`cancelled`/`refused`/`failed`, `message` |
 | `mic.state` | `settings` `{gainDb,highPass,noiseSuppression,suppression,gate,gateDb,compressor,limiter}`, `monitor`, `test`: `off`/`running`/`noaccess`/`failed` |
 | `mic.meter` | `live,effect,effectMissing,level,output,reduction,speech,gateOpen,suppressing` (dB), ~20/s while `mic.visible` |
 | `sb.library` | `library`: `ready`, `settings` `{micVolume,monitor,monitorVolume,stopHotkey,stopHotkeyFailed}`, `sounds` [`{id,name,emoji,color,volume,durationMs,hotkey,hotkeyFailed,broken,credit}`] |
@@ -32,7 +32,7 @@ only changes.
 ```json
 { "view": "main|setup",
   "setup": { "busy": false, "message": "", "error": false },
-  "mics": [{ "id": "", "name": "Microphone (fifine Microphone)", "isDefault": true }],
+  "mics": [{ "id": "", "name": "Microphone (fifine Microphone)", "isDefault": true, "installed": true }],
   "micId": "", "micMutedInWindows": false,
   "injector": { "installed": true, "enhancementsOff": false, "needsUpdate": false,
                 "micInUse": false, "effectPack": "" },
@@ -44,24 +44,32 @@ only changes.
 ```
 
 `effectPack` is non-empty when a Windows effect pack (e.g. Voice Clarity) is selected on the
-microphone and may keep Somike from running. `voiceChat` marks sources whose sound contains
-other people's voices (Discord, Teams, ...): the UI warns that they would hear themselves.
+microphone and may keep Somike from running; `setup` switches it off and removing Somike brings
+it back. While Somike is installed, a non-empty value means Windows selected one again: `setup`
+repairs that. `mics[].installed` says that Somike is set up on
+that microphone; `injector` describes the selected one. `voiceChat` marks sources whose sound contains other people's voices (Discord,
+Teams, ...): the UI warns that they would hear themselves. On the `system` source it is true
+while such an app is running; Windows cannot leave single apps out of "all system audio".
+
+`view` is `setup` also when another Windows user installed Somike: this account gets access to
+the microphone link by running setup once. `needsUpdate` means that running `setup` again would
+improve an installation that works.
 
 ## UI -> engine
 
 | cmd | fields |
 |---|---|
 | `ready` | `hwnd` (number): owner window for the Windows permission prompt |
-| `ui.visible` | `value`: main window or tray flyout is on screen |
+| `ui.visible` | `value`: main window or tray flyout is on screen. `false` also closes the microphone of the microphone page, ends `hotkey.capture`, and lets the engine look for apps less often |
 | `selectSource` / `selectMic` | `id` |
 | `setLive` | `value`; `toggleLive` takes nothing |
 | `setGain` | `value` 0..2 |
 | `setMuteMic` | `value`: replace my voice with the app |
-| `setup.check` | asks for `setup.preflight` |
-| `setup` | `strategy`: omitted or `composite`. The UI has confirmed already |
-| `uninstall` | the UI has confirmed already |
+| `setup.check` | asks for `setup.preflight`. Setup, repair and removal restart Windows Audio, which interrupts `usingMic` and `playing` |
+| `setup` | `strategy`: omitted or `composite` (after `refused`). Also repairs. The UI has confirmed already |
+| `uninstall` | `id`: optional, a microphone from `mics`; omitted: the selected one. The UI has confirmed already |
 | `refresh`, `openLogs` | |
-| `app.set` | any of `liveHotkey` `{vk,mods,label}` (vk 0 clears), `onlineSounds` |
+| `app.set` | `liveHotkey` `{vk,mods,label}` (vk 0 clears). Refused with an error `toast` if the key would break typing or a sound uses it |
 | `hotkey.capture` | `value`: true while the UI records a hotkey (global hotkeys pause) |
 | `mic.set` | `settings`: any subset |
 | `mic.recommended`, `mic.reset`, `mic.openPrivacy` | |
