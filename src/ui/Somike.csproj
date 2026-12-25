@@ -39,7 +39,7 @@
   <ItemGroup>
     <!-- WinUI and what it needs (Foundation, InteractiveExperiences). The Microsoft.WindowsAppSDK package would
          add AI, search and widget files that Somike does not use. -->
-    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.2" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.2" GeneratePathProperty="true" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="CommunityToolkit.WinUI.Controls.SettingsControls" Version="8.3.261208" />
   </ItemGroup>
@@ -51,11 +51,16 @@
   </ItemGroup>
   <!-- Files of the Windows App SDK that Somike never loads: the message files for the 86 languages other than
        English (the interface is English) and the web view control. -->
-  <Target Name="LeaveOutUnusedFiles" AfterTargets="ComputeResolvedFilesToPublishList">
+  <Target Name="AdjustPublishedFiles" AfterTargets="ComputeResolvedFilesToPublishList">
     <ItemGroup>
       <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
                              Condition="'%(Extension)' == '.mui' and !$([System.String]::Copy('%(RelativePath)').StartsWith('en-us', StringComparison.OrdinalIgnoreCase))" />
       <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="$([System.String]::Copy('%(Filename)').Contains('WebView2'))" />
+      <!-- The licence texts that THIRD-PARTY-NOTICES.md points to. -->
+      <ResolvedFileToPublish Include="%(ResolvedRuntimePack.PackageDirectory)\LICENSE.TXT" RelativePath="licenses\dotnet-license.txt" />
+      <ResolvedFileToPublish Include="%(ResolvedRuntimePack.PackageDirectory)\THIRD-PARTY-NOTICES.TXT" RelativePath="licenses\dotnet-notices.txt" />
+      <ResolvedFileToPublish Include="$(PkgMicrosoft_WindowsAppSDK_WinUI)\license.txt" RelativePath="licenses\windows-app-sdk-license.txt" />
+      <ResolvedFileToPublish Include="$(PkgMicrosoft_WindowsAppSDK_WinUI)\NOTICE.txt" RelativePath="licenses\windows-app-sdk-notices.txt" />
     </ItemGroup>
   </Target>
 </Project>

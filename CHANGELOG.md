@@ -2,28 +2,47 @@
 
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
-[Semantic Versioning](https://semver.org/).
+[Semantic Versioning](https://semver.org/). Versions up to 1.0.0 are
+releases of the [original Somike](https://github.com/Eric-MR/somike/releases).
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-25
+
+The first release of the fork at [xKleja/somike](https://github.com/xKleja/somike). Somike still sends one app's sound
+into your real microphone with the audio engine by [Eric-MR](https://github.com/Eric-MR/somike). The app around it is
+new: a native Windows 11 app that lives next to the clock.
+
 ### Added
-- **My mic** tab: change how your own voice sounds in every app, also while
-  Somike is closed.
-  - **Volume** from -24 to +24 dB. **Set it for me** listens for 4 seconds and
-    picks it. **Prevent distortion** (a limiter) catches loud peaks.
-  - **Noise suppression** with [RNNoise](https://github.com/xiph/rnnoise), a
-    small neural network, with adjustable strength. It delays your voice by
-    about 20 ms.
-  - **Cut low rumble** (below 80 Hz), **Even out my voice** (a compressor) and
-    a **Noise gate**. **Use recommended** turns on good settings for voice
-    chat.
-  - A live level meter shows the right range and tells you if you are too
-    quiet or too loud. **Hear myself** plays your mic the way others hear it.
-    Both use the microphone only while the tab is open, and nothing is
-    recorded.
-  - Only the limiter is on at first, so an update does not change how you
-    sound, except for peaks above -1 dBFS.
-- `THIRD-PARTY-NOTICES.md` with the licences of the included components.
+- An icon next to the clock. A click opens a small window with the app, the volume and the microphone, a right-click
+  the menu. Closing the main window keeps Somike running.
+- The small window shows the current song with its cover and lets you pause and skip, for every player that Windows
+  knows. If a player shares no cover, Somike looks one up at MusicBrainz and the Cover Art Archive; this can be
+  switched off.
+- **My mic** changes your own voice in every app, also while Somike is closed: volume from -24 to +24 dB with
+  automatic setup, noise suppression ([RNNoise](https://github.com/xiph/rnnoise), adds about 20 ms), low-rumble cut,
+  even loudness, a noise gate and a limiter that prevents distortion. Only the limiter is on at first.
+- Before Somike connects a microphone, it shows which calls and games are running, because Windows sound stops for a
+  second. It also finds Windows effect packs such as Voice Clarity that keep Somike from running.
+- A warning when you pick an app that plays other people's voices, such as Discord: they would hear themselves.
+- Settings for the hotkey, the theme, starting with Windows and turning off after some time.
+- Once a day Somike asks GitHub for a newer version and tells you about it. It downloads nothing, and you can switch
+  this off.
+
+### Changed
+- The interface uses Windows controls instead of a web page. It follows the light, dark and contrast themes, and
+  WebView2 is no longer needed.
+- The soundboard is on its own page and stays out of the way otherwise.
+- Setup no longer connects your microphone unless you ask it to. It restarts Windows Audio only when Windows is using
+  the part that gets updated, and says so before.
+- Setup asks a running Somike to exit and never ends a program itself.
+- Uninstalling asks whether to keep your sounds and settings. If a microphone cannot be restored, it stops instead of
+  leaving the microphone without its settings.
+- Setup needs Windows 11. 1.0 also accepted Windows Server 2022.
+- The download is larger, because it contains .NET and the Windows App SDK. Nothing else has to be installed.
+
+### Removed
+- The website. The [README](README.md) describes everything.
 
 ## [1.0.0] - 2026-11-29
 
@@ -209,7 +228,8 @@ Internal foundation; never published.
   voice", start/stop button, global hotkey Ctrl+Alt+M, live injector status.
 - CMake presets, build script, GitHub Actions CI, unit tests.
 
-[Unreleased]: https://github.com/Eric-MR/somike/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/xKleja/somike/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/xKleja/somike/compare/v1.0.0...v2.0.0
 [1.0.0]: https://github.com/Eric-MR/somike/compare/v0.2.0-beta.3...v1.0.0
 [0.2.0-beta.3]: https://github.com/Eric-MR/somike/compare/v0.2.0-beta.2...v0.2.0-beta.3
 [0.2.0-beta.2]: https://github.com/Eric-MR/somike/compare/v0.2.0-beta.1...v0.2.0-beta.2

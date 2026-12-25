@@ -84,8 +84,8 @@ begin
   if Result then
     Exit;
   Log('Somike is running, asking it to exit');
-  CloseWindow('Somike.MainWindow');  // 1.x
-  CloseWindow('Somike.Host');        // 2.x: src/ui/Tray/HostWindow.cs
+  // The hidden window of 2.x has the same class as the main window of 1.x (src/ui/Services/SingleInstance.cs).
+  CloseWindow('Somike.MainWindow');
   for Tries := 1 to 100 do
   begin
     Sleep(200);

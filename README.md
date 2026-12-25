@@ -1,224 +1,113 @@
 # Somike
 
-[![CI](https://github.com/Eric-MR/somike/actions/workflows/ci.yml/badge.svg)](https://github.com/Eric-MR/somike/actions/workflows/ci.yml)
-[![Latest release](https://img.shields.io/github/v/release/Eric-MR/somike?sort=semver&label=release)](https://github.com/Eric-MR/somike/releases/latest)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Platform: Windows 11 x64](https://img.shields.io/badge/platform-Windows%2011%20x64-0078d4)
+Somike sends the sound of one app, such as Spotify or a browser, into your real microphone. Everyone you talk to
+in Discord, a game or a call hears it. You don't change the microphone in those apps, and Somike adds no virtual
+audio device.
 
-Route the audio of any Windows application into your **real, physical
-microphone**, so Discord, games and other voice chats receive it as mic
-input. No virtual audio device is created, and the microphone selection in
-your other apps stays exactly as it is. A soundboard with global hotkeys
-plays short sounds into the same microphone, and the **My mic** tab makes
-your own voice louder, quieter and cleaner in every app.
+![Somike playing Spotify into the microphone](docs/images/home.png)
 
-**Website, download and user guide: <https://eric-mr.github.io/somike/>**
-(English and German; the home page runs the real interface in your browser).
+It is a native Windows 11 app that stays next to the clock. This is a fork of
+[Eric-MR/somike](https://github.com/Eric-MR/somike), which came up with the idea and wrote the audio engine. The
+fork keeps the engine and has a new interface.
 
-> [!NOTE]
-> The binaries are **not code-signed yet**: SmartScreen warns once, and
-> Windows blocks Somike completely while *Smart App Control* is on. See
-> [Limitations](#limitations).
+## Install
 
-## How it works
+You need Windows 11 on an x64 PC and a microphone.
 
-```
- Source app (Spotify, browser, game...)
-        |  WASAPI process loopback (per app, or everything)
-        v
- somike.exe  --writes-->  %ProgramData%\Somike\ring-v1.bin  (shared ring)
-                                         |
-                                         v reads
- Physical mic --> audiodg.exe [ ... -> somike_apo.dll (capture effect) ] --> Discord, games, ...
-```
+1. Download `Somike-Setup-<version>.exe` from the [latest release](https://github.com/xKleja/somike/releases/latest)
+   and open it.
+2. Windows may show "Windows protected your PC", because the setup program is not code-signed. That message means
+   that Windows doesn't know the file, not that it found something. You can
+   [check the download](#check-the-download), then choose *More info*, *Run anyway*. If *Smart App Control* is on,
+   Windows blocks Somike completely, and there is no exception for a single app.
+3. Open Somike and follow the steps to connect your microphone. It first checks for calls and games, because
+   Windows sound stops for a second. Windows asks for permission once.
 
-1. **Capture**: `somike.exe` records the selected application's output with
-   the WASAPI *process loopback* API (Windows build 20348+, i.e. Windows 11).
-2. **Transport**: audio goes into a lock-free ring buffer in a shared
-   memory-mapped file.
-3. **Inject**: a small *Audio Processing Object* (APO), registered as the
-   **endpoint effect** of your existing microphone, runs inside the Windows
-   audio engine. It mixes the ring audio into the microphone signal before
-   Windows hands it to the apps, so every app that records from the mic
-   receives the mix, including apps that record in *raw* mode such as Discord.
+To update, run the new setup program. It keeps your settings, also those of the original Somike 1.0.
 
-The full investigation, including why this works without a virtual device and
-what the trade-offs are, is in [docs/feasibility.md](docs/feasibility.md).
+### Check the download
 
-## Quick start
-
-Requirements: **Windows 11** (x64) and a microphone. Windows 10 is not
-supported (per-app capture needs build 20348+), nor are ARM64 PCs yet.
-
-1. Download **`Somike-Setup-<version>.exe`** from the
-   [website](https://eric-mr.github.io/somike/#download) or the
-   [latest release](https://github.com/Eric-MR/somike/releases/latest) and run it.
-   Keep **Connect Somike to my default microphone** checked: one Windows
-   prompt, and sound pauses for a second. The setup program is not
-   code-signed yet, so SmartScreen may warn ("More info → Run anyway"); with
-   *Smart App Control* on, Windows blocks it (see [Limitations](#limitations)).
-2. Click the app you want to hear in your mic. Apps that are playing show up
-   automatically with their icon; *All system audio* is always there.
-3. Press **Go live** (or **Ctrl+Alt+M** anywhere, e.g. in a game).
-
-For another microphone, pick it at the bottom of the window and click
-**Set up** once.
-
-It is plug and play: if the chosen app is not running yet, Somike shows
-*Waiting* and connects the moment it starts; if the app or Windows Audio
-restarts, it reconnects by itself. Volume, "mute my voice" and the microphone
-are on the same screen; your choices are remembered.
-
-![Somike live, playing Spotify into the microphone](docs/images/app-live.png)
-
-To update, run the new setup program (it keeps your settings). To uninstall,
-use *Settings → Apps → Installed apps → Somike*; this also restores every
-microphone exactly as it was. **Remove Somike from this microphone** in the
-**⋯** menu does that for one microphone only.
-
-The command-line tools in `C:\Program Files\Somike` cover the same and more:
+Every release is built by GitHub from the code in this repository. With the [GitHub CLI](https://cli.github.com)
+you can prove that for your file:
 
 ```powershell
-somike-apoctl list                      # microphones + injector state
-somike-apoctl status                    # detailed diagnostics (live APO heartbeat)
-somike-apoctl install --dry-run         # show exactly what would change
-somike-apoctl install --restart-audio   # elevated
-somike-apoctl uninstall --all --restart-audio
-somike-selftest --modes                 # end-to-end check on the default mic (plays a test tone)
+gh attestation verify Somike-Setup-2.0.0.exe --repo xKleja/somike
 ```
 
-## Soundboard
+Or compare the output of `Get-FileHash Somike-Setup-2.0.0.exe` with `SHA256SUMS.txt` in the release.
 
-The **Soundboard** tab plays short sounds straight into your microphone, with
-a click or a global hotkey, whether or not an app is live at the same time.
+## Use
 
-- **Your own files**: **Add files** or drag & drop MP3, WAV, FLAC, M4A/AAC,
-  WMA (Ogg/Opus with the free *Web Media Extensions* from the Microsoft
-  Store). Files are copied into `%LOCALAPPDATA%\Somike\Soundboard`, so the
-  board keeps working when the originals move. Up to 5 minutes per sound.
-- **Sound effects online**: **Get sounds** searches as you type on
-  [Myinstants](https://www.myinstants.com) as well as
-  [Freesound](https://freesound.org) and
-  [Wikimedia Commons](https://commons.wikimedia.org) (through
-  [Openverse](https://openverse.org)). Every result shows its source; click
-  it to open the sound's page. Freesound and Wikimedia results are limited to
-  public-domain (CC0) sounds, free to use without giving credit. **Myinstants
-  sounds are user uploads with no licence information**: they can be
-  copyrighted or explicit, so check before you use them in public. ▶ lets
-  you listen first (only you hear it); the source of every downloaded sound
-  is kept and shown.
-- **Hotkeys**: every sound can get one (e.g. *Num 1*, *F13*, *Ctrl+Alt+1*),
-  plus one to stop all sounds. They work in every app, also in games.
-- **Hear them myself**: sounds also play on your speakers/headphones, with
-  their own volume, separate from how loud they are in the mic.
-- **One sound at a time**: every click or hotkey press starts the sound from
-  the beginning and stops any other one. **■** on a playing sound stops it.
-- Edit name, icon, colour, volume and hotkey with **⋯** (or a right-click).
+Pick the app that others should hear and turn it on, in the window or with **Ctrl+Alt+M** from anywhere. If the app
+isn't running, Somike waits for it.
 
-![The soundboard tab](docs/images/app-soundboard.png)
+![The small window next to the clock](docs/images/flyout.png)
 
-## My mic
+- A click on the icon next to the clock opens the most important controls. While music plays, you also see the
+  song with its cover, and can pause or skip it.
+- Closing the window keeps Somike running. To quit, right-click the icon.
+- **All system audio** also sends the voices of the people in your call back to them. Pick a single app instead.
+- If music sounds thin or cuts out for others, turn off noise suppression in the app you talk in.
 
-The **My mic** tab changes how your own voice sounds. It works in every app,
-also in Discord, and stays active while Somike is closed. App audio and
-sounds are not affected.
+**My mic** changes your own voice in every app: volume, noise suppression, a noise gate and more. This keeps working
+while Somike is closed.
 
-- **Your level** shows how loud you are and marks the right range. **Hear
-  myself** plays your mic the way others hear it (use headphones). The tab
-  uses your microphone only while it is open, and records nothing.
-- **Volume**: from -24 to +24 dB. **Set it for me** listens for 4 seconds
-  while you talk and picks the volume. **Prevent distortion** catches loud
-  peaks, so a higher volume doesn't crackle.
-- **Noise suppression**: removes fans, keyboards and other background noise
-  with [RNNoise](https://github.com/xiph/rnnoise), a small neural network
-  that runs on your PC. It delays your voice by about 20 ms. A lower
-  **Strength** sounds more natural.
-- **Cut low rumble** (below 80 Hz), **Even out my voice** (quiet parts
-  louder, loud parts softer) and a **Noise gate** that mutes the mic while
-  you don't speak. Its threshold is the line on the level.
-- **Use recommended** turns on good settings for voice chat and keeps your
-  volume.
+![The My mic page](docs/images/mic.png)
 
-With noise suppression on here, turn it off in Discord and other apps, so
-your voice isn't processed twice. The settings apply to every microphone
-Somike is set up on. Why it works this way:
-[ADR 0007](docs/adr/0007-voice-processing.md).
+There is also a soundboard for short sounds, from your own files or from an online search.
 
-## Building from source
+## Privacy
 
-Visual Studio 2022/2026 or the Build Tools with the C++ workload, CMake 3.25+
-and Ninja:
+Somike has no account and no telemetry, and never records your microphone or the app's sound. It goes online for
+three things:
+
+- Once a day it asks GitHub for a newer version. It only tells you; it downloads nothing. You can turn this off in
+  Settings.
+- If a music player shares no cover, and only while the small window is open, it looks one up at
+  [MusicBrainz](https://musicbrainz.org) and the [Cover Art Archive](https://coverartarchive.org), and sends them the
+  title, artist and album. You can turn this off in Settings.
+- When you search for, preview or add an online sound, it contacts [Openverse](https://openverse.org),
+  [Myinstants](https://www.myinstants.com) and the sites that host the sounds.
+
+These sites see your IP address, as with any visit. Your settings, sounds, logs and found covers are in
+`%LOCALAPPDATA%\Somike` and stay on your PC.
+
+## Limits
+
+- **Games with anti-cheat.** Somike doesn't touch games: it adds an effect to your microphone, inside the Windows
+  audio engine. But nobody except the makers of an anti-cheat can say what it accepts, so there is no promise. If
+  you can't risk an account, don't use Somike with it.
+- **Apps that take the microphone for themselves** (exclusive mode, mostly music production software) skip all
+  Windows effects, so they get your voice without the app's sound.
+- **Other effects on the microphone.** Windows effect packs such as Voice Clarity can keep Somike from running. Somike
+  tells you, and switches such a pack off when you connect the microphone; removing Somike brings it back.
+- **Driver and Windows updates** can remove Somike from the microphone. It notices and offers a repair.
+- **Not supported:** Windows 10, which can't capture a single app, and ARM64 PCs, whose audio engine can't load
+  Somike's effect.
+- On Windows N editions the soundboard needs the *Media Feature Pack*.
+
+## Uninstall
+
+*Settings*, *Apps*, *Installed apps*, *Somike*, *Uninstall*. Every microphone gets its original settings back, and you
+choose whether to keep your sounds and settings. To disconnect a microphone without uninstalling, use Somike's
+settings.
+
+## Build
+
+You need Visual Studio 2022 or its Build Tools with C++, CMake, the .NET 10 SDK and Inno Setup 6.7.
 
 ```powershell
-./scripts/build.ps1 -Preset release        # builds + runs unit tests
-./scripts/build-installer.ps1              # Somike-Setup-<version>.exe (needs Inno Setup 6)
+./scripts/publish.ps1 -Installer
 ```
 
-The binaries end up in `build/release/bin`, the setup program in
-`build/installer`. Details, debugging the APO, the UI and smoke tests and the
-release process: [docs/building.md](docs/building.md).
+This builds and tests everything and puts the setup program into `build/installer`. More in
+[docs/building.md](docs/building.md). How it works is described in [docs/architecture.md](docs/architecture.md),
+and why it is done this way in [docs/feasibility.md](docs/feasibility.md).
 
-## Repository layout
+Problems and ideas are welcome as [issues](https://github.com/xKleja/somike/issues), security problems please
+[in private](SECURITY.md).
 
-| Path | What |
-|------|------|
-| `src/protocol` | Header-only shared-memory layout and APO identity (single source of truth) |
-| `src/dsp` | Portable, unit-tested core: ring writer/reader, resampler, mixer, `Injector`, the voice chain (`VoiceChain`) |
-| `src/common` | Small Win32 helpers (handles, registry, mapping, logging) |
-| `src/installer` | Endpoint inspection, install planning, elevated system changes with backup |
-| `src/core` | App engine: device/session discovery, loopback capture, router, settings |
-| `src/apo` | `somike_apo.dll`, the capture APO (thin COM shell around `dsp::Injector`) |
-| `src/apoctl` | `somike-apoctl.exe`, CLI installer and diagnostics |
-| `src/app` | `somike.exe`: Win32 window + WebView2 hosting the HTML UI in `src/app/ui` |
-| `tools` | `somike-selftest` (hardware check), `ui-dev` (UI preview server, test matrix, app driver, icon) |
-| `tests` | GoogleTest unit tests |
-| `website` | The GitHub Pages website (plain HTML/CSS/JS, runs `src/app/ui` in the browser), see [website/README.md](website/README.md) |
-| `docs` | Feasibility study, architecture, IPC spec, build guide, ADRs |
-| `.github` | CI, release, smoke-test and website workflows, issue and pull-request templates |
+## Licence
 
-## Documentation
-
-- [User guide](https://eric-mr.github.io/somike/docs/) on the website (also [in German](https://eric-mr.github.io/somike/de/docs/))
-- [Feasibility study](docs/feasibility.md): the technical investigation and alternatives
-- [Architecture](docs/architecture.md): components, threading, failure model, roadmap
-- [IPC protocol](docs/ipc-protocol.md): the shared ring buffer specification
-- [Building & debugging](docs/building.md)
-- [Architecture decision records](docs/adr)
-- [Changelog](CHANGELOG.md)
-
-## Contributing and feedback
-
-Bug reports, [compatibility reports](https://github.com/Eric-MR/somike/issues/new?template=compatibility.yml)
-(which microphones and apps work) and pull requests are welcome; see
-[CONTRIBUTING.md](CONTRIBUTING.md) and the [code of conduct](CODE_OF_CONDUCT.md).
-Please report security problems privately as described in
-[SECURITY.md](SECURITY.md).
-
-## Limitations
-
-- **Admin once**: registering an effect on a microphone needs administrator
-  rights and an audio-service restart. Routing itself runs unelevated.
-- **Not code-signed yet**: SmartScreen warns about the setup program
-  ("More info → Run anyway"). With *Smart App Control* or WDAC enforcing,
-  Windows blocks unsigned binaries completely, including the APO inside
-  `audiodg.exe`, so Somike cannot run there until releases are signed.
-- **Windows 11 only**: per-app capture (process loopback) needs build 20348+,
-  which Windows 10 never got. **ARM64** Windows runs a native ARM64 audio
-  engine that cannot load the x64 APO; the setup program refuses both.
-- **Windows N editions**: the soundboard decodes sounds with Media
-  Foundation, which N editions only have with the *Media Feature Pack*
-  (Settings → System → Optional features). Routing app audio works without it.
-- **Exclusive-mode streams** bypass all effects, so apps that open the mic
-  that way (rare for voice apps) don't get the routed audio. Raw-mode capture,
-  which Discord uses, is covered.
-- **Driver updates** may reset the microphone's effect configuration; the app
-  detects this and offers **Repair**.
-- Apps' own noise suppression (Discord, Teams...) may filter music; turn it
-  down for best results.
-- Choosing *All system audio* while in a voice chat feeds the other
-  participants' voices back to them; prefer routing a single app.
-
-## License
-
-[MIT](LICENSE). Included components and their licences:
-[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+[MIT](LICENSE), copyright Eric-MR and the Somike contributors. Somike contains
+[software by others](THIRD-PARTY-NOTICES.md).
