@@ -13,8 +13,9 @@
     <SelfContained>true</SelfContained>
     <UseWinUI>true</UseWinUI>
     <WindowsPackageType>None</WindowsPackageType>
-    <!-- Without it, dotnet publish leaves out Somike.pri and the compiled XAML. -->
-    <EnableMsixTooling>true</EnableMsixTooling>
+    <!-- Without it, dotnet publish leaves out Somike.pri and the compiled XAML. With it, dotnet build -o indexes them
+         under wrong names, and the app closes at once. -->
+    <EnableMsixTooling Condition="'$(_IsPublishing)' == 'true'">true</EnableMsixTooling>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon Condition="Exists('Assets\Somike.ico')">Assets\Somike.ico</ApplicationIcon>
