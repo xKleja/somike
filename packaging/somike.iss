@@ -104,7 +104,7 @@ Name: "de"; MessagesFile: "compiler:Languages\German.isl"
 en.ConfirmUninstall=Remove %1?%n%nYour microphones get their original settings back. Windows sound stops for a second, so leave calls and games first.
 de.ConfirmUninstall=%1 entfernen?%n%nDeine Mikrofone bekommen ihre ursprünglichen Einstellungen zurück. Der Ton von Windows setzt kurz aus, verlasse also vorher Anrufe und Spiele.
 en.FinishedLabel=Somike is installed. Open it to set up your microphone and pick an app.
-de.FinishedLabel=Somike ist installiert. Öffne es, um eine App zu wählen und dein Mikrofon zu verbinden.
+de.FinishedLabel=Somike ist installiert. Öffne es, um dein Mikrofon einzurichten und eine App zu wählen.
 
 [CustomMessages]
 en.MicGroup=Microphone (Somike also offers this when you open it, and checks for calls and games first):
