@@ -17,6 +17,7 @@ add_executable(somike_tests
     app/app_state_test.cpp
     app/sound_catalog_test.cpp
     app/soundboard_library_test.cpp
+    app/soundboard_test.cpp
     app/voice_controller_test.cpp
     common/registry_codec_test.cpp
     core/audio_file_test.cpp
