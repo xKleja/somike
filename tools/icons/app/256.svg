@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <title>Somike app icon</title>
+  <defs>
+    <linearGradient id="plate" gradientUnits="userSpaceOnUse" x1="60" y1="10" x2="196" y2="246">
+      <stop offset="0" stop-color="#22AEDB"/><stop offset="0.55" stop-color="#1277BE"/><stop offset="1" stop-color="#0B4A98"/>
+    </linearGradient>
+    <linearGradient id="edge" gradientUnits="userSpaceOnUse" x1="128" y1="14" x2="128" y2="120">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.45"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="capsule" gradientUnits="userSpaceOnUse" x1="74" y1="62" x2="108" y2="148">
+      <stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#CFE9F8"/>
+    </linearGradient>
+  </defs>
+  <rect x="14" y="14" width="228" height="228" rx="40" fill="url(#plate)"/>
+  <rect x="15.5" y="15.5" width="225" height="225" rx="38.5" fill="none" stroke="url(#edge)" stroke-width="3"/>
+  <!-- A soft shadow without a filter, so every SVG renderer draws it the same. -->
+  <g transform="translate(0 6)">
+    <g opacity="0.03" stroke="#03234F" stroke-width="26" fill="#03234F"><rect x="67" y="62" width="48" height="86" rx="24"/></g>
+    <g opacity="0.03" stroke="#03234F" stroke-width="38" fill="none" stroke-linecap="round"><path d="M52 116V123A39 39 0 0 0 130 123V116M91 162V188M161 110V146M183 86V170M205 110V146"/></g>
+    <g opacity="0.035" stroke="#03234F" stroke-width="20" fill="#03234F"><rect x="67" y="62" width="48" height="86" rx="24"/></g>
+    <g opacity="0.035" stroke="#03234F" stroke-width="32" fill="none" stroke-linecap="round"><path d="M52 116V123A39 39 0 0 0 130 123V116M91 162V188M161 110V146M183 86V170M205 110V146"/></g>
+    <g opacity="0.045" stroke="#03234F" stroke-width="14" fill="#03234F"><rect x="67" y="62" width="48" height="86" rx="24"/></g>
+    <g opacity="0.045" stroke="#03234F" stroke-width="26" fill="none" stroke-linecap="round"><path d="M52 116V123A39 39 0 0 0 130 123V116M91 162V188M161 110V146M183 86V170M205 110V146"/></g>
+    <g opacity="0.06" stroke="#03234F" stroke-width="8" fill="#03234F"><rect x="67" y="62" width="48" height="86" rx="24"/></g>
+    <g opacity="0.06" stroke="#03234F" stroke-width="20" fill="none" stroke-linecap="round"><path d="M52 116V123A39 39 0 0 0 130 123V116M91 162V188M161 110V146M183 86V170M205 110V146"/></g>
+    <g opacity="0.08" stroke="#03234F" stroke-width="2" fill="#03234F"><rect x="67" y="62" width="48" height="86" rx="24"/></g>
+    <g opacity="0.08" stroke="#03234F" stroke-width="14" fill="none" stroke-linecap="round"><path d="M52 116V123A39 39 0 0 0 130 123V116M91 162V188M161 110V146M183 86V170M205 110V146"/></g>
+  </g>
+  <g fill="none" stroke-linecap="round" stroke-width="12">
+    <path stroke="#A9E3FA" d="M161 110V146M183 86V170M205 110V146"/>
+    <path stroke="#E8F6FD" d="M52 116V123A39 39 0 0 0 130 123V116M91 162V188"/>
+  </g>
+  <rect x="67" y="62" width="48" height="86" rx="24" fill="url(#capsule)"/>
+</svg>

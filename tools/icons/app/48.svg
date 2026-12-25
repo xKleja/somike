@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <title>Somike app icon, 48 px</title>
+  <defs>
+    <linearGradient id="plate" gradientUnits="userSpaceOnUse" x1="9.6" y1="0" x2="38.4" y2="48">
+      <stop offset="0" stop-color="#1FA6D6"/><stop offset="1" stop-color="#0B4F9E"/>
+    </linearGradient>
+  </defs>
+  <rect x="3" y="3" width="42" height="42" rx="7.5" fill="url(#plate)"/>
+  <rect x="13" y="10" width="10" height="17" rx="5" fill="#FFFFFF"/>
+  <g fill="none" stroke="#FFFFFF" stroke-linecap="round">
+    <path stroke-width="2" d="M10 23V24A8 8 0 0 0 26 24V23M18 33V37"/>
+    <path stroke-width="2" d="M31 20V28M35 14V34M39 20V28"/>
+  </g>
+</svg>
