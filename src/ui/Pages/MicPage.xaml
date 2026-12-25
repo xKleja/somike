@@ -19,6 +19,8 @@
         <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
                 CornerRadius="{ThemeResource ControlCornerRadius}" Padding="16,16,16,12">
           <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="16">
+            <!-- The longest sentence keeps its lines, and the second level its row: nothing below moves with them. -->
+            <TextBlock Grid.ColumnSpan="2" Text="Others hear the plain microphone, without the settings below" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" Margin="0,0,0,16" Opacity="0" AutomationProperties.AccessibilityView="Raw"/>
             <TextBlock x:Name="AdviceText" Grid.ColumnSpan="2" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" Margin="0,0,0,16"/>
             <TextBlock Grid.Row="1" Text="Your voice"/>
             <!-- Keeps the column as wide as with the second meter. -->
@@ -28,13 +30,13 @@
             <Grid Grid.Row="2" Grid.Column="1" ColumnDefinitions="42*,12*,6*">
               <TextBlock Grid.Column="1" Text="Good" HorizontalAlignment="Center" Margin="-24,0" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="NoWrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
             </Grid>
-            <TextBlock Grid.Row="3" Text="Others hear" Visibility="{x:Bind Show(OthersHearLevel), Mode=OneWay}"/>
-            <controls:LevelMeter x:Name="OutputMeter" Grid.Row="3" Grid.Column="1" Minimum="-60" Maximum="0" VerticalAlignment="Center" Visibility="{x:Bind Show(OthersHearLevel), Mode=OneWay}"/>
+            <TextBlock Grid.Row="3" Text="Others hear" Opacity="{x:Bind Opaque(OthersHearLevel), Mode=OneWay}"/>
+            <controls:LevelMeter x:Name="OutputMeter" Grid.Row="3" Grid.Column="1" Minimum="-60" Maximum="0" VerticalAlignment="Center" Opacity="{x:Bind Opaque(OthersHearLevel), Mode=OneWay}"/>
           </Grid>
         </Border>
         <tk:SettingsCard Header="Hear myself" Description="Plays your microphone as others hear it. Use headphones, or it will echo.">
           <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE7F6;"/></tk:SettingsCard.HeaderIcon>
-          <ToggleSwitch IsOn="{x:Bind Voice.Monitor, Mode=OneWay}" IsEnabled="{x:Bind IsRunning(Voice.Test), Mode=OneWay}" Toggled="OnMonitor" AutomationProperties.Name="Hear myself"/>
+          <ToggleSwitch IsOn="{x:Bind Voice.Monitor, Mode=OneWay}" IsEnabled="{x:Bind HasLevel, Mode=OneWay}" Toggled="OnMonitor" AutomationProperties.Name="Hear myself"/>
         </tk:SettingsCard>
 
         <TextBlock Text="Volume" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,20,0,4" AutomationProperties.HeadingLevel="Level2"/>

@@ -100,12 +100,14 @@ private:
     // Returns whether audio may be written.
     bool CheckController();
     void UpdateRingGains();
+    void OnCaptureAlive();
     void EndSessionUnlessSounding(double now_ms);
 
     void OnAudio(const float* frames, std::size_t frame_count) noexcept override;
     void OnTick() noexcept override;
     void OnCaptureError(HRESULT hr) noexcept override;
 
+    HRESULT logged_error_ = S_OK;  // guarded by control_mutex_: do not log every retry
     std::mutex control_mutex_;  // serialises Start/Stop/EnsureRing; taken before write_mutex_
     win32::MappedFile ring_file_;
     LoopbackCapture capture_;
@@ -120,6 +122,7 @@ private:
     bool suspended_ = false;  // the controlling thread does not answer
     bool session_open_ = false;
     bool capture_running_ = false;
+    bool capture_alive_ = false;  // it reported since it was started; only then may the voice be muted
     float app_gain_ = 1.0f;
     bool mute_microphone_ = false;
 

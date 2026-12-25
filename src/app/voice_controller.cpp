@@ -2,7 +2,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
+#include "somike/common/hresult.h"
+#include "somike/common/log.h"
 #include "somike/common/ring_path.h"
 #include "somike/protocol/shared_ring.h"
 
@@ -14,7 +17,8 @@ namespace {
 
 constexpr std::uint64_t kRingRetryMs = 2000;
 constexpr std::uint64_t kCheckIntervalMs = 2000;
-constexpr std::uint64_t kTestRetryMs = 2000;
+constexpr std::uint64_t kTestRetryMs[] = {2000, 5000, 10000, 30000};
+constexpr std::uint64_t kStableMs = 10000;  // a stream that ran this long starts over with short waits
 constexpr std::uint64_t kOutputRetryMs = 1000;
 constexpr std::uint64_t kMeterRequestMs = 400;  // the effect publishes for 1.5 s per request
 constexpr std::uint64_t kMeterFreshMs = 500;
@@ -66,6 +70,28 @@ void MonitorFifo::Discard(std::size_t count) noexcept {
 }
 
 // ---------------------------------------------------------------------------
+// MicRetry
+// ---------------------------------------------------------------------------
+void MicRetry::Succeeded(std::uint64_t now_ms) noexcept {
+    waiting_ = false;
+    running_since_ms_ = now_ms;
+    state_ = MicTestState::Running;
+}
+
+bool MicRetry::Failed(std::uint64_t now_ms, HRESULT error) noexcept {
+    if (state_ == MicTestState::Running && now_ms - running_since_ms_ >= kStableMs) {
+        failures_ = 0;
+    }
+    const bool news = failures_ == 0 || error != error_;
+    waiting_ = false;
+    next_ms_ = now_ms + kTestRetryMs[std::min<std::size_t>(failures_, std::size(kTestRetryMs) - 1)];
+    ++failures_;
+    error_ = error;
+    state_ = error == E_ACCESSDENIED ? MicTestState::NoAccess : MicTestState::Failed;
+    return news;
+}
+
+// ---------------------------------------------------------------------------
 // settings
 // ---------------------------------------------------------------------------
 VoiceController::~VoiceController() {
@@ -107,12 +133,17 @@ void VoiceController::Tick(std::uint64_t now_ms, const dsp::VoiceParams& params,
     if (!visible_) {
         return;
     }
-    const core::MicCapture::State state = capture_.state();
-    const bool idle = state == core::MicCapture::State::Stopped || state == core::MicCapture::State::Failed;
     if (mic_id.empty()) {
         capture_.Stop();
-    } else if (capture_.endpoint_id() != mic_id || (idle && now_ms >= next_test_attempt_ms_)) {
-        StartTest(now_ms, mic_id);  // another microphone, or it was plugged in again
+        test_.Reset();
+    } else if (capture_.endpoint_id() != mic_id) {
+        test_.Reset();
+        StartTest(now_ms, mic_id);
+    } else {
+        UpdateTestState(now_ms);
+        if (test_.state() != MicTestState::Running && test_.Due(now_ms)) {
+            StartTest(now_ms, mic_id);
+        }
     }
     if (monitor_.load() && !output_.running() && now_ms >= next_output_attempt_ms_) {
         next_output_attempt_ms_ = now_ms + kOutputRetryMs;
@@ -139,31 +170,37 @@ void VoiceController::SetMeterVisible(bool visible, const std::wstring& mic_id) 
     } else {
         SetMonitor(false);
         capture_.Stop();
+        test_.Reset();
         running_since_ms_ = 0;
     }
 }
 
 void VoiceController::StartTest(std::uint64_t now_ms, const std::wstring& mic_id) {
-    next_test_attempt_ms_ = now_ms + kTestRetryMs;
     captured_peak_ = 0.0f;
     running_since_ms_ = 0;
+    test_.Started();
     capture_.Start(mic_id, *this);
+    UpdateTestState(now_ms);
 }
 
-MicTestState VoiceController::test_state() const noexcept {
-    if (!visible_) {
-        return MicTestState::Off;
-    }
+void VoiceController::UpdateTestState(std::uint64_t now_ms) {
     switch (capture_.state()) {
         case core::MicCapture::State::Running:
-            return MicTestState::Running;
+            if (test_.state() != MicTestState::Running) {
+                test_.Succeeded(now_ms);
+            }
+            break;
         case core::MicCapture::State::Failed:
-            return capture_.error() == E_ACCESSDENIED ? MicTestState::NoAccess : MicTestState::Failed;
+            // Once per attempt, or when a running stream ended.
+            if ((test_.waiting() || test_.state() == MicTestState::Running) &&
+                test_.Failed(now_ms, capture_.error())) {
+                log::Info(L"The microphone does not open: {}", win32::FormatHResult(capture_.error()));
+            }
+            break;
         case core::MicCapture::State::Starting:
         case core::MicCapture::State::Stopped:
             break;
     }
-    return MicTestState::Off;
 }
 
 void VoiceController::SetMonitor(bool on) {

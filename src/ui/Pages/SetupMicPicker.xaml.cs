@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.UI.Xaml.Controls;
 using Somike.Engine;
+using Somike.Services;
 
 namespace Somike.Pages;
 
@@ -15,13 +16,13 @@ public sealed partial class SetupMicPicker : UserControl
     public SetupMicPicker()
     {
         InitializeComponent();
-        Loaded += (_, _) => { Engine.StateChanged += Refresh; Refresh(); };
-        Unloaded += (_, _) => Engine.StateChanged -= Refresh;
+        Loaded += (_, _) => { StatusFeed.Current.Changed += Refresh; Refresh(); };
+        Unloaded += (_, _) => StatusFeed.Current.Changed -= Refresh;
     }
 
     private void Refresh()
     {
-        var state = Engine.State;
+        var state = StatusFeed.Current.State;
         applying = true;
         // A new list closes an open drop-down, so only when something changed.
         if (!mics.SequenceEqual(state.Mics)) Picker.ItemsSource = mics = state.Mics;
@@ -34,6 +35,8 @@ public sealed partial class SetupMicPicker : UserControl
 
     private void OnSelected(object sender, SelectionChangedEventArgs e)
     {
-        if (!applying && Picker.SelectedItem is Mic mic && mic.Id != Engine.State.MicId) Engine.Send("selectMic", new { id = mic.Id });
+        if (applying || Picker.SelectedItem is not Mic mic || mic.Id == Engine.State.MicId) return;
+        StatusFeed.Current.Expect(Expected.Anything);
+        Engine.Send("selectMic", new { id = mic.Id });
     }
 }

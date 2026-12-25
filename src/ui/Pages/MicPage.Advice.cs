@@ -10,6 +10,7 @@ namespace Somike.Pages;
 public sealed class MicAdvice
 {
     public const double Quietest = -60, GoodFrom = -18, GoodTo = -6;
+    public const string Opening = "Opening your microphone";
     private const double Speech = -50;
     private readonly double[] levels = new double[80];  // 20 per second
     private int next;
@@ -21,25 +22,21 @@ public sealed class MicAdvice
     public void Clear()
     {
         Array.Fill(levels, double.NegativeInfinity);
-        Text = "Opening your microphone";
+        Text = Opening;
     }
 
-    /// <summary>True when <see cref="Text"/> changed.</summary>
-    public bool Add(VoiceMeter meter)
+    public void Add(VoiceMeter meter)
     {
         levels[next] = meter.Live ? meter.Level : double.NegativeInfinity;
         next = (next + 1) % levels.Length;
         var loudest = double.NegativeInfinity;
         foreach (var level in levels) loudest = Math.Max(loudest, level);
-        var text = !meter.Live ? "Opening your microphone"
+        Text = !meter.Live ? Opening
             : !meter.GateOpen && meter.Level > Speech ? "The noise gate is cutting you off"
             : loudest > GoodTo + 3 ? "Too loud. Turn the volume down a little"
             : loudest >= GoodFrom ? "Your level is good"
             : loudest > -32 ? "A bit quiet. Turn the volume up a little"
             : loudest > Speech ? "Very quiet. Turn the volume up"
             : "Say something at your normal volume";
-        if (text == Text) return false;
-        Text = text;
-        return true;
     }
 }

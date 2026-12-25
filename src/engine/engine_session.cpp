@@ -27,7 +27,8 @@ constexpr UINT kMeterMs = 50;
 constexpr int kLiveHotkeyId = 1;
 // Exit codes of somike-apoctl.
 constexpr DWORD kExitRefused = 3;      // would displace a driver effect
-constexpr DWORD kExitNeedsReboot = 5;  // done, but Windows Audio could not be restarted
+constexpr DWORD kExitRestartPc = 5;    // done, but the PC has to be restarted; its last line says why
+constexpr DWORD kExitFailedRestartPc = 6;
 
 std::string LastLine(std::string_view report) {
     report = text::Trim(report);
@@ -383,7 +384,7 @@ void EngineSession::OnSetupFinished(const SetupJob& job, const core::ElevatedToo
         outcome = SetupOutcome::Refused;
         message = "This microphone already uses an audio effect from its driver, for example noise "
                   "suppression. Somike can run right after it and keep it working.";
-    } else if (result.exit_code != 0 && result.exit_code != kExitNeedsReboot) {
+    } else if (result.exit_code != 0 && result.exit_code != kExitRestartPc) {
         message = LastLine(result.report);
         if (message.empty()) {
             message = "Setup failed. The log has the details.";
@@ -396,13 +397,15 @@ void EngineSession::OnSetupFinished(const SetupJob& job, const core::ElevatedToo
             message += " " + job.effect_pack + " is off for this microphone until you remove Somike.";
         }
     }
-    if (outcome == SetupOutcome::Ok && result.exit_code == kExitNeedsReboot) {
-        message += " Restart your PC to finish: Windows Audio did not restart.";
+    if (outcome == SetupOutcome::Ok && result.exit_code == kExitRestartPc) {
+        message = LastLine(result.report);
     }
     const bool failed = outcome == SetupOutcome::Failed;
+    const bool restart_pc = SUCCEEDED(result.hr) && (result.exit_code == kExitRestartPc ||
+                                                     result.exit_code == kExitFailedRestartPc);
     controller_.SetSetupProgress(false, failed ? text::FromUtf8(message) : std::wstring{}, failed);
     PushAll();  // the state first, so the UI shows the result on the right page
-    Send(app::SerializeSetupResult(job.action, text::ToUtf8(job.mic_id), outcome, message));
+    Send(app::SerializeSetupResult(job.action, text::ToUtf8(job.mic_id), outcome, message, restart_pc));
 }
 
 }  // namespace somike::engine

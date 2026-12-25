@@ -29,11 +29,17 @@ public sealed partial class NowPlayingCard : UserControl
     private CancellationTokenSource? lookup;
     private int coverVersion;
     private bool active;
+    // A player that closes one session and opens the next is gone for a moment only.
+    private readonly DispatcherQueueTimer gone;
 
     public NowPlayingCard()
     {
         InitializeComponent();
         var queue = DispatcherQueue.GetForCurrentThread();
+        gone = queue.CreateTimer();
+        gone.Interval = TimeSpan.FromSeconds(2.25);
+        gone.IsRepeating = false;
+        gone.Tick += (_, _) => Show(source!.Track);
         source = App.Current.Options.Demo is { } scenario ? new NowPlayingDemo(scenario) : new NowPlayingWindows(queue);
     }
 
@@ -61,6 +67,7 @@ public sealed partial class NowPlayingCard : UserControl
             Engine.StateChanged -= OnState;
             source.Changed -= Refresh;
             source.Stop();
+            gone.Stop();
             CancelLookup();
         }
     }
@@ -69,8 +76,15 @@ public sealed partial class NowPlayingCard : UserControl
 
     private void Refresh()
     {
+        if (source.Track is null && HasTrack) { if (!gone.IsRunning) gone.Start(); return; }
+        gone.Stop();
+        Show(source.Track);
+    }
+
+    private void Show(NowPlayingTrack? next)
+    {
         var had = HasTrack;
-        track = source.Track;
+        track = next;
         if (had != HasTrack) HasTrackChanged?.Invoke();
         if (track is null) { CancelLookup(); song = null; ShowCover(null); return; }
 

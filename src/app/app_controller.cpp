@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <format>
+#include <iterator>
 
 #include "somike/common/hresult.h"
 #include "somike/common/log.h"
@@ -22,7 +23,7 @@ constexpr std::uint64_t kSourcesIntervalMs = 1500;
 constexpr std::uint64_t kStatusIntervalMs = 1000;
 constexpr std::uint64_t kMicsIntervalMs = 5000;
 constexpr std::uint64_t kIdleFactor = 6;  // nobody is looking and nothing is live
-constexpr std::uint64_t kRetryDelayMs = 2000;
+constexpr std::uint64_t kRetryDelayMs[] = {2000, 2000, 5000, 10000};
 constexpr std::uint64_t kSaveDelayMs = 1500;
 
 std::wstring Lower(std::wstring value) {
@@ -136,6 +137,7 @@ void AppController::RefreshNow() {
     RefreshSources();
     RefreshInjector();
     outdated_ = core::InstallationOutdated();
+    voice_.RetrySoon();
     next_retry_ms_ = 0;
     UpdateRoute(::GetTickCount64());
 }
@@ -295,11 +297,12 @@ void AppController::RefreshMicrophones() {
 void AppController::RefreshInjector() {
     if (mic_id_.empty()) {
         injector_ = {};
-        mic_muted_ = false;
+        mic_mute_ = {};
         return;
     }
     injector_ = core::QueryInjectorStatus(mic_id_, router_.ConsumerStatus());
-    mic_muted_ = core::IsCaptureEndpointMuted(mic_id_).value_or(false);
+    // While Windows Audio restarts there is no answer: the last one stays.
+    mic_mute_ = core::QueryCaptureMute(mic_id_).value_or(mic_mute_);
     // Windows loads the effect only after Windows Audio restarted once.
     const bool silent = mic_ready() && !injector_.apo_alive && core::IsMicrophoneInUse(mic_id_);
     unanswered_ = silent ? std::min(unanswered_ + 1, kUnansweredLimit) : 0;
@@ -358,6 +361,7 @@ void AppController::UpdateRoute(std::uint64_t now_ms) {
     const HRESULT hr = router_.Start(config);
     if (SUCCEEDED(hr)) {
         active_target_ = desired;
+        route_failures_ = 0;
         phase_ = LivePhase::Live;
         live_message_.clear();
         log::Info(L"Live: {} (PID {})", source->name, desired.pid);
@@ -365,7 +369,8 @@ void AppController::UpdateRoute(std::uint64_t now_ms) {
         active_target_.reset();
         phase_ = LivePhase::Error;
         live_message_ = DescribeRouteError(hr, source->name);
-        next_retry_ms_ = now_ms + kRetryDelayMs;
+        next_retry_ms_ =
+            now_ms + kRetryDelayMs[std::min<std::size_t>(route_failures_++, std::size(kRetryDelayMs) - 1)];
     }
 }
 
@@ -554,7 +559,8 @@ UiState AppController::BuildUiState() const {
         s.mics.push_back({U8(mic.id), U8(mic.name), mic.is_default, installed_mics_.contains(mic.id)});
     }
     s.mic_id = U8(mic_id_);
-    s.mic_muted_in_windows = mic_muted_;
+    s.mic_muted_in_windows = mic_mute_.muted;
+    s.mic_mute_in_device = mic_mute_.in_device;
     s.enhancements_off = installed && injector_.effects_disabled;
     s.needs_update = installed && (outdated_ || installer::NeedsUpgrade(injector_.install_state));
     s.not_running = installed && unanswered_ >= kUnansweredLimit;

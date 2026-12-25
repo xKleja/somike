@@ -23,6 +23,7 @@ internal static class StatusText
         return Phase(state) switch
         {
             "live" when Blocked(state) => WithoutApp(state),
+            "live" when MuteMayHideApp(state) => "Your microphone is muted in Windows",
             "live" => state.MuteMic || state.MicMutedInWindows ? $"Others hear {name}, not your voice" : $"Others hear {name} and your voice",
             "waiting" => $"Waiting for {name}",
             "error" => "Reconnecting",
@@ -30,7 +31,12 @@ internal static class StatusText
         };
     }
 
-    /// <summary>"" when everything runs as the title says.</summary>
+    /// <summary>The usual detail while sending: a new user does not know where others hear it.</summary>
+    public const string Everywhere = "In every call and game that uses this microphone.";
+    /// <summary>Next to the switch "Send my voice too". Somike can't see whether a call or a game is muted.</summary>
+    public const string HowToMute = "To mute only yourself, switch this off. Muting in the call or game also mutes the app.";
+
+    /// <summary>One line below the title. "" only when there is no microphone set up: the line never comes and goes.</summary>
     public static string Detail(EngineState state)
     {
         if (state.Mics.Count == 0) return "Plug one in and it appears here.";
@@ -40,15 +46,20 @@ internal static class StatusText
         var blocked = Blocked(state);
         return Phase(state) switch
         {
-            "live" when blocked => $"{Capital(name)} can't be sent until the microphone is repaired.",
+            "live" when state.Injector.EnhancementsOff => $"{Capital(name)} can't be sent until the microphone is repaired.",
+            "live" when blocked => $"{Capital(name)} can't get through right now.",
+            "live" when MuteMayHideApp(state) => state.MuteMic ? "Others may not hear the app either. Unmute it in Windows."
+                : "Others may not hear the app either. Unmute it and switch off \"Send my voice too\" instead.",
             "live" when HearsItself(state) => $"{Callers(app, name)} will hear themselves.",
             "live" when !state.Injector.MicInUse => "No app is using your microphone right now.",
             "live" when app is { Active: false } => $"{name} is quiet right now.",
-            "live" => "",
+            "live" => Everywhere,
             "waiting" => $"Sending starts when it opens. {WithoutApp(state)} until then.",
             "error" => $"{News(state.Live.Message)} {WithoutApp(state)} until then.".TrimStart(),
             _ when app is null => "Choose an app, then start.",
-            _ when blocked => "Repair the microphone first, then start.",
+            _ when state.Injector.EnhancementsOff => "Repair the microphone first, then start.",
+            _ when state.MicMutedInWindows => state.MicMuteInDevice ? $"Your microphone is muted in Windows. Start to send only {name}."
+                : "Your microphone is muted in Windows. Unmute it, then start.",
             _ when HearsItself(state) => $"If you start, {Callers(app, name, "people")} will hear themselves.",
             _ => state.MuteMic ? $"Start to send {name} instead of your voice." : $"Start to send {name} to your microphone.",
         };
@@ -57,7 +68,10 @@ internal static class StatusText
     /// <summary>The chosen sound contains the voices of a call: they would come back to the people in it.</summary>
     public static bool HearsItself(EngineState state) => App(state) is { System: true } or { VoiceChat: true };
 
-    /// <summary>Set up, but nothing reaches the microphone until it is repaired.</summary>
+    /// <summary>A mute that Windows does in software may also silence what Somike sends. One in the device does not.</summary>
+    private static bool MuteMayHideApp(EngineState state) => state.MicMutedInWindows && !state.MicMuteInDevice;
+
+    /// <summary>Set up, but nothing reaches the microphone now.</summary>
     public static bool Blocked(EngineState state) => state.Injector.EnhancementsOff || state.Injector.NotRunning;
     private static string Phase(EngineState state) => state.Live.On ? state.Live.Phase : "off";
     private static AudioApp? App(EngineState state) => state.Sources.FirstOrDefault(a => a.Id == state.SourceId);

@@ -10,8 +10,10 @@ namespace Somike.Engine;
 /// <summary>
 /// Fake engine for UI work and screenshots (--demo). Never touches audio, the registry or the network.
 /// Scenarios: main, live, waiting, error, setup, busy, effectpack, nomic, empty, playing.
-/// Home and setup: voicechat, system, replace, nosource, noapps, longnames, enhancements, update, muted, repairing, repairfailed, notrunning,
+/// Home and setup: voicechat, system, replace, nosource, noapps, longnames, enhancements, update, muted, mutedindevice, restartpc, repairing, repairfailed, notrunning,
 /// driver, cancelled, failed, refused. My mic: voice, noaccess, micfailed, effectmissing.
+/// flapping: everything that can change by itself does so every 0.3 to 2 s, nothing on screen may move because of it; one cause
+/// alone: flapping-mic, -problem, -live, -apps, -setup, -media.
 /// Soundboard and settings: loading (no library yet), many (500 sounds), hotkeytaken, update and offline (update check).
 /// Online searches: "zzz" finds nothing, "offline" fails, "slow" never ends. Now playing: media, media-paused, media-nocover, media-long.
 /// </summary>
@@ -86,6 +88,7 @@ public sealed class DemoEngine : IEngine
         }
         libraryPending = scenario == "loading";
         Configure(scenario);
+        if (scenario.StartsWith("flapping", StringComparison.Ordinal)) flapping = scenario["flapping".Length..].TrimStart('-');
         timer = new Timer(_ => Tick(), null, 50, 50);
     }
 
@@ -176,6 +179,8 @@ public sealed class DemoEngine : IEngine
     private string micTest = "running";
     private bool effectMissing;
     private object? result;
+    private string? flapping;
+    private EngineState steady = new();
 
     /// <summary>States that differ from "main" in one thing.</summary>
     private void Configure(string scenario)
@@ -206,6 +211,8 @@ public sealed class DemoEngine : IEngine
             case "update": Problem(new(true, NeedsUpdate: true)); break;
             case "notrunning": Problem(new(true, NotRunning: true)); break;
             case "muted": Source("spotify.exe"); state = state with { MicMutedInWindows = true, Injector = new(true, MicInUse: true) }; break;
+            case "mutedindevice": Source("spotify.exe"); state = state with { MicMutedInWindows = true, MicMuteInDevice = true, Injector = new(true, MicInUse: true) }; break;
+            case "restartpc": result = new { type = "setup.result", action = "install", outcome = "ok", message = "Somike is set up, but another audio service did not start again. Restart the PC.", restartPc = true }; break;
             case "repairing": Problem(new(true, EnhancementsOff: true)); state = state with { Setup = new(true, "Allow the Windows prompt. Sound pauses for a moment.") }; break;
             case "repairfailed": Problem(new(true, EnhancementsOff: true)); Outcome("failed", "Windows Audio did not start again"); break;
             case "driver": Outcome("refused"); break;
@@ -238,11 +245,33 @@ public sealed class DemoEngine : IEngine
         {
             if (!ready) return;
             t += 0.05;
+            if (flapping is not null) Flap(flapping);
             if (result is not null && t > 0.3) { Emit(result); result = null; }
             var wave = 0.45 + 0.3 * Math.Sin(t * 3.1) + 0.15 * Math.Sin(t * 11);
             if (visible && state.Live.Phase == "live") Emit(new { type = "level", value = wave });
             if (micVisible && micTest == "running") Emit(new { type = "mic.meter", live = true, effect = !effectMissing, effectMissing, level = -40 + wave * 30, output = -38 + wave * 28, reduction = wave * 4, speech = 0.9, gateOpen = true, suppressing = voice.Settings.NoiseSuppression });
         }
+    }
+
+    private void Flap(string only)
+    {
+        bool Cause(string name) => only.Length == 0 || only == name;
+        // The first and every second stretch of this length is the normal state.
+        bool Odd(double seconds) => (int)(t / seconds) % 2 == 1;
+        if (steady.Sources.Count == 0) steady = state with { Live = new(true, "live"), Injector = new(true, MicInUse: true) };
+        var next = steady with { Gain = state.Gain, MuteMic = state.MuteMic, SourceId = state.SourceId, MicId = state.MicId, Setup = state.Setup };
+        if (Cause("problem")) next = next with { MicMutedInWindows = Odd(0.7), Injector = next.Injector with { NotRunning = Odd(1.3), EffectPack = Odd(1.9) ? "Voice Clarity" : "", EnhancementsOff = Odd(0.3) } };
+        if (Cause("live")) next = next with { Live = Odd(1.1) ? new(true, "error", "Audio changed, reconnecting") : Odd(0.8) ? new(true, "waiting") : new(true, "live"), Injector = next.Injector with { MicInUse = !Odd(0.9) } };
+        if (Cause("apps")) next = next with { Sources = next.Sources.Where(a => a.Id != "vlc.exe" || Odd(1.7)).Select(a => a.System ? a : a with { Active = a.Active && !Odd(0.6), Running = !Odd(1.5) }).ToArray() };
+        // Windows Audio restarts: for a moment there is no microphone at all.
+        if (Cause("setup") && Odd(1.95)) next = next with { View = "setup", Mics = [], Injector = new() };
+        var test = micTest;
+        if (Cause("mic")) (micTest, effectMissing) = (Odd(2) ? "off" : Odd(1) ? "failed" : "running", Odd(0.5));
+        var same = next with { Sources = state.Sources, Mics = state.Mics } == state && next.Sources.SequenceEqual(state.Sources) && next.Mics.SequenceEqual(state.Mics);
+        if (!same) { state = next; Emit(new { type = "state", state }); }
+        if (test == micTest || !micVisible) return;
+        voice = voice with { Test = micTest };
+        Emit(new { type = "mic.state", settings = voice.Settings, monitor = voice.Monitor, test = voice.Test });
     }
 
     private void Emit(object message) { if (ready) Received?.Invoke(JsonSerializer.Serialize(message, Json)); }

@@ -15,6 +15,7 @@ namespace Somike.Pages;
 public sealed partial class HomePage : Page, INotifyPropertyChanged
 {
     private static EngineClient Engine => App.Current.Engine;
+    private static StatusFeed Feed => StatusFeed.Current;
     // True while the engine state is written into the controls: their events are not the user's.
     private bool applying = true;
     // Measures text without showing it, with the font and size of the title.
@@ -26,24 +27,24 @@ public sealed partial class HomePage : Page, INotifyPropertyChanged
     {
         InitializeComponent();
         ruler.Style = StatusTitle.Style;
-        Loaded += (_, _) => { Engine.StateChanged += Refresh; Engine.Level += OnLevel; Refresh(); };
-        Unloaded += (_, _) => { Engine.StateChanged -= Refresh; Engine.Level -= OnLevel; };
+        Loaded += (_, _) => { Feed.Changed += Refresh; Engine.Level += OnLevel; Refresh(); };
+        Unloaded += (_, _) => { Feed.Changed -= Refresh; Engine.Level -= OnLevel; };
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    public HomeView View { get; private set; } = HomeView.From(Engine.State);
+    public HomeView View { get; private set; } = HomeView.From(Feed.State);
     public ObservableCollection<AppRow> Rows { get; } = [];
 
     private void Refresh()
     {
         applying = true;
         var before = View;
-        View = HomeView.From(Engine.State);
+        View = HomeView.From(Feed.State);
         if (View != before) PropertyChanged?.Invoke(this, new(nameof(View)));
         FitTitle();
-        AppRow.Update(Rows, Engine.State.Sources);
-        var chosen = Rows.FirstOrDefault(r => r.Id == Engine.State.SourceId);
+        AppRow.Update(Rows, Feed.State.Sources);
+        var chosen = Rows.FirstOrDefault(r => r.Id == Feed.State.SourceId);
         if (!ReferenceEquals(Apps.SelectedItem, chosen))
         {
             Apps.SelectedItem = chosen;
@@ -72,8 +73,6 @@ public sealed partial class HomePage : Page, INotifyPropertyChanged
         var voiceBelow = MicLabel.ActualWidth + 12 + picker + 24 + SendVoice.ActualWidth > space;
         VisualStateManager.GoToState(this, buttonBelow ? "ButtonBelow" : "ButtonBeside", false);
         VisualStateManager.GoToState(this, voiceBelow ? "VoiceBelow" : "VoiceBeside", false);
-        // Room for the usual longest title and one line of detail: the button stays put when the state changes.
-        StatusBlock.MinHeight = Measure(titleLines == 2 ? "A\nA" : "A").Height + LevelLabel.ActualHeight;
         FitTitle();
     }
 
@@ -85,7 +84,7 @@ public sealed partial class HomePage : Page, INotifyPropertyChanged
         if (space > 0)
         {
             var most = Measure(titleLines == 2 ? "A\nA" : "A").Height + 1;
-            for (var name = 24; name >= 6 && Measure(title, space).Height > most; name -= 3) title = StatusText.Title(Engine.State, name);
+            for (var name = 24; name >= 6 && Measure(title, space).Height > most; name -= 3) title = StatusText.Title(Feed.State, name);
         }
         if (StatusTitle.Text != title) StatusTitle.Text = title;
     }
@@ -112,7 +111,7 @@ public sealed partial class HomePage : Page, INotifyPropertyChanged
         var row = (e.OriginalSource as ListViewItem)?.Content as AppRow ?? (e.OriginalSource as FrameworkElement)?.DataContext as AppRow;
         if (row is null || row.App.Running || row.App.System) return;
         var remove = new MenuFlyoutItem { Text = "Remove from the list", Icon = new FontIcon { Glyph = "\uE74D" } };
-        remove.Click += (_, _) => Engine.Send("forgetSource", new { id = row.Id });
+        remove.Click += (_, _) => { Feed.Expect(Expected.Anything); Engine.Send("forgetSource", new { id = row.Id }); };
         var menu = new MenuFlyout { Items = { remove } };
         if (e.TryGetPosition(Apps, out var point)) menu.ShowAt(Apps, point); else menu.ShowAt((FrameworkElement)e.OriginalSource);
         e.Handled = true;
@@ -131,7 +130,6 @@ public sealed partial class HomePage : Page, INotifyPropertyChanged
     private string PageTitle(bool setup) => setup ? "Set up Somike" : "Home";
     private Visibility ShowMain(HomeView view) => Show(view.Ready && !view.Setup);
     private Visibility Show(bool value) => value ? Visibility.Visible : Visibility.Collapsed;
-    private Visibility ShowText(string text) => text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     private string SwitchText(bool on) => on ? "Stop" : "Start";
     private Style SwitchStyle(bool on) => (Style)Application.Current.Resources[on ? "DefaultButtonStyle" : "AccentButtonStyle"];
     private double Percent(double gain) => gain * 100;

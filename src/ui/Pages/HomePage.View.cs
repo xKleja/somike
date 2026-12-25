@@ -23,7 +23,8 @@ public sealed record HomeView
     public static HomeView From(EngineState s)
     {
         var app = s.Sources.FirstOrDefault(a => a.Id == s.SourceId);
-        var blocked = StatusText.Blocked(s);
+        // "Not running" does not keep anyone from starting: it may be another app that uses the microphone alone.
+        var blocked = s.Injector.EnhancementsOff;
         return new()
         {
             Ready = s.Sources.Count > 0 || s.View == "setup",
@@ -31,7 +32,7 @@ public sealed record HomeView
             App = app,
             Title = StatusText.Title(s),
             Detail = StatusText.Detail(s),
-            Caution = StatusText.HearsItself(s) && !blocked && (!s.Live.On || s.Live.Phase == "live"),
+            Caution = StatusText.Detail(s).EndsWith("will hear themselves.", System.StringComparison.Ordinal),
             On = s.Live.On,
             Live = s.Live.On && s.Live.Phase == "live",
             CanSwitch = s.Live.On || (app is not null && s.Injector.Installed && !blocked && !s.Setup.Busy),

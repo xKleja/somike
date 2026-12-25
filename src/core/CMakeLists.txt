@@ -10,6 +10,7 @@ add_library(somike_core STATIC
     src/injector_status.cpp
     src/loopback_capture.cpp
     src/mic_capture.cpp
+    src/mic_probe.cpp
     src/process_tree.cpp
     src/render_stream.cpp
     src/report_pipe.cpp

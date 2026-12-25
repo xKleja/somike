@@ -1,6 +1,8 @@
 # somike-apoctl.exe - command-line installer/diagnostics for the APO.
 add_executable(somike_apoctl
     main.cpp
+    microphone_change.cpp
+    microphone_change.h
     somike-apoctl.manifest
     somike-apoctl.rc
 )

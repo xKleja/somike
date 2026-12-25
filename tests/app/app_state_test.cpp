@@ -48,7 +48,7 @@ TEST(AppState, StateMessageMatchesTheUiContract) {
     EXPECT_EQ(s["sources"][1]["voiceChat"], true);
     EXPECT_FALSE(s.contains("level"));  // its own message: it changes all the time
     EXPECT_DOUBLE_EQ(s["gain"].get<double>(), 1.25);
-    for (const char* key : {"setup", "micMutedInWindows", "muteMic"}) {
+    for (const char* key : {"setup", "micMutedInWindows", "micMuteInDevice", "muteMic"}) {
         EXPECT_TRUE(s.contains(key)) << key;
     }
 }
@@ -119,6 +119,7 @@ TEST(AppState, SetupMessages) {
     EXPECT_EQ(result["id"], "{mic}");
     EXPECT_EQ(result["outcome"], "refused");
     EXPECT_EQ(result["message"], "why");
+    EXPECT_EQ(result["restartPc"], false);
 }
 
 TEST(AppState, ParsesTheLiveHotkeyAndTheStrategy) {

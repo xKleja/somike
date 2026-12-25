@@ -1,9 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Diagnostics;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Somike.Engine;
+using Somike.Services;
 
 namespace Somike.Pages;
 
@@ -13,7 +16,7 @@ public sealed partial class MicPage : Page, INotifyPropertyChanged
     private static readonly SetupNotice NoAccess = new(InfoBarSeverity.Warning, "Windows blocks the microphone for desktop apps",
         "Somike can't show your level. Allow it in the Windows privacy settings.", NoticeAction.MicPrivacy, "Open settings");
     private static readonly SetupNotice Failed = new(InfoBarSeverity.Warning, "The microphone can't be opened",
-        "It may be unplugged, or another app is using it alone. Somike keeps trying.");
+        "If it is plugged in, a restart of Windows Audio can help. Repair does that, and all sound pauses for a moment.", NoticeAction.Repair, "Repair");
     private static readonly SetupNotice EffectMissing = new(InfoBarSeverity.Warning, "Somike gets no answer from this microphone",
         "Repair it to use the settings on this page again.", NoticeAction.Repair, "Repair");
 
@@ -22,18 +25,28 @@ public sealed partial class MicPage : Page, INotifyPropertyChanged
     private static event Action? WindowVisibleChanged;
 
     private readonly MicAdvice advice = new();
+    // A problem shows after it lasted a second and goes after two good ones. The engine opens the microphone again and
+    // again while it fails, and says "off" in between.
+    private readonly Settled<SetupNotice?> problem = new(null);
+    private readonly Settled<string> sentence = new("");
+    private readonly DispatcherQueueTimer again;
+    private readonly Stopwatch clock = Stopwatch.StartNew();
     // True while the engine state is written into the controls: their events are not the user's.
     private bool applying = true;
     private bool loaded, watching, effectMissing;
+    private string test = "off";
     private XamlRoot? host;
 
     public MicPage()
     {
         InitializeComponent();
+        again = DispatcherQueue.CreateTimer();
+        again.IsRepeating = false;
+        again.Tick += (_, _) => Refresh();
         Loaded += (_, _) =>
         {
             loaded = true;
-            Engine.StateChanged += Refresh;
+            StatusFeed.Current.Changed += Refresh;
             Engine.VoiceChanged += Refresh;
             Engine.Meter += OnMeter;
             WindowVisibleChanged += Refresh;
@@ -46,11 +59,12 @@ public sealed partial class MicPage : Page, INotifyPropertyChanged
         Unloaded += (_, _) =>
         {
             loaded = false;
-            Engine.StateChanged -= Refresh;
+            StatusFeed.Current.Changed -= Refresh;
             Engine.VoiceChanged -= Refresh;
             Engine.Meter -= OnMeter;
             WindowVisibleChanged -= Refresh;
             if (host is not null) host.Changed -= OnHostChanged;
+            again.Stop();
             Watch(false);
         };
     }
@@ -58,7 +72,8 @@ public sealed partial class MicPage : Page, INotifyPropertyChanged
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public VoiceState Voice { get; private set; } = Engine.Voice;
-    public SetupNotice? Problem { get; private set; }
+    public SetupNotice? Problem => problem.Value;
+    public bool HasLevel => Problem != NoAccess && Problem != Failed;
     public bool NeedsSetup { get; private set; }
     public bool IsReady { get; private set; }
     /// <summary>False: others hear nothing, or the microphone as it is, whatever is set here.</summary>
@@ -84,50 +99,71 @@ public sealed partial class MicPage : Page, INotifyPropertyChanged
     private void Refresh()
     {
         applying = true;
-        var state = Engine.State;
+        var state = StatusFeed.Current.State;
         Voice = Engine.Voice;
         NeedsSetup = state.View == "setup";
         IsReady = !NeedsSetup && state.Sources.Count > 0;  // no sources: the first state has not arrived
-        Problem = Voice.Test switch { "noaccess" => NoAccess, "failed" => Failed, _ => effectMissing ? EffectMissing : null };
-        OthersHearLevel = !effectMissing && !state.Injector.EnhancementsOff && !state.MicMutedInWindows;
+        if (Voice.Test != "off") test = Voice.Test;
+        var now = test switch { "noaccess" => NoAccess, "failed" => Failed, _ => effectMissing ? EffectMissing : null };
+        if (watching) problem.Update(now, clock.Elapsed, Problem is null ? StatusCalm.Worse : StatusCalm.Better);
+        OthersHearLevel = Problem != EffectMissing && !StatusText.Blocked(state) && !state.MicMutedInWindows;
         PropertyChanged?.Invoke(this, new(null));
         applying = false;
         Watch(loaded && windowVisible && IsReady && host is { IsHostVisible: true });
-        if (Problem == NoAccess || Problem == Failed) ShowNoLevel("No level right now");
-        else ShowAdvice();
+        if (!HasLevel) ClearMeters();
+        ShowSentence();
+        again.Stop();
+        if (watching && Earlier(problem.Due, sentence.Due) is { } due)
+        {
+            again.Interval = TimeSpan.FromMilliseconds(Math.Max((due - clock.Elapsed).TotalMilliseconds, 0) + 10);
+            again.Start();
+        }
     }
+
+    private static TimeSpan? Earlier(TimeSpan? a, TimeSpan? b) => a is null || b < a ? b : a;
 
     private void Watch(bool visible)
     {
         if (watching == visible) return;
         watching = visible;
         effectMissing = false;
-        ShowNoLevel("");
+        test = "off";
+        advice.Clear();
+        ClearMeters();
         Engine.Send("mic.visible", new { value = visible });
     }
 
-    private void ShowNoLevel(string text)
+    private void ClearMeters()
     {
-        advice.Clear();
-        AdviceText.Text = text.Length > 0 ? text : advice.Text;
         VoiceMeter.Clear();
         OutputMeter.Clear();
         GateMeter.Clear();
     }
 
     // Praise for the level would be wrong while others hear something else.
-    private void ShowAdvice() => AdviceText.Text =
-        Engine.State.MicMutedInWindows ? "Others can't hear your voice"
-        : !OthersHearLevel ? "Others hear the plain microphone, without the settings below"
-        : advice.Text;
+    private void ShowSentence()
+    {
+        var next = !HasLevel ? "No level right now"
+            : StatusFeed.Current.State.MicMutedInWindows ? "Others can't hear your voice"
+            : !OthersHearLevel ? "Others hear the plain microphone, without the settings below"
+            : advice.Text;
+        // Only the way out of "Opening your microphone" is worth hurrying.
+        var wait = sentence.Value.Length == 0 || (sentence.Value == MicAdvice.Opening && HasLevel) ? TimeSpan.Zero : TimeSpan.FromSeconds(0.75);
+        if (sentence.Update(next, clock.Elapsed, wait)) AdviceText.Text = sentence.Value;
+    }
 
     private void OnMeter(VoiceMeter meter)
     {
-        if (!watching || Problem == NoAccess || Problem == Failed) return;
-        VoiceMeter.Value = GateMeter.Value = meter.Live ? meter.Level : -100;
-        OutputMeter.Value = meter.Live ? meter.Output : -100;
-        if (advice.Add(meter)) ShowAdvice();
-        if (meter.EffectMissing == effectMissing) return;
+        if (!watching || !HasLevel) return;
+        if (meter.Live)
+        {
+            VoiceMeter.Value = GateMeter.Value = meter.Level;
+            OutputMeter.Value = meter.Output;
+        }
+        else ClearMeters();
+        advice.Add(meter);
+        ShowSentence();
+        if (!meter.Live || meter.EffectMissing == effectMissing) return;
         effectMissing = meter.EffectMissing;
         Refresh();
     }
@@ -159,7 +195,7 @@ public sealed partial class MicPage : Page, INotifyPropertyChanged
 
     private bool CanRecommend(VoiceSettings s) => s is not { HighPass: true, NoiseSuppression: true, Suppression: 1, Gate: false, Compressor: true, Limiter: true };
     private bool CanReset(VoiceSettings s) => s != new VoiceSettings();
-    private bool IsRunning(string test) => test == "running";
+    private double Opaque(bool value) => value ? 1 : 0;
     private double Percent(double value) => value * 100;
     private Visibility Show(bool value) => value ? Visibility.Visible : Visibility.Collapsed;
 }
