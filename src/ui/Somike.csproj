@@ -13,6 +13,8 @@
     <SelfContained>true</SelfContained>
     <UseWinUI>true</UseWinUI>
     <WindowsPackageType>None</WindowsPackageType>
+    <!-- Without it, dotnet publish leaves out Somike.pri and the compiled XAML. -->
+    <EnableMsixTooling>true</EnableMsixTooling>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon Condition="Exists('Assets\Somike.ico')">Assets\Somike.ico</ApplicationIcon>
@@ -22,10 +24,22 @@
     <SatelliteResourceLanguages>en-US</SatelliteResourceLanguages>
     <InvariantGlobalization>false</InvariantGlobalization>
     <TreatWarningsAsErrors Condition="'$(CI)' == 'true'">true</TreatWarningsAsErrors>
+    <!-- Published builds: unused .NET and Windows projection code is trimmed and the rest precompiled, which halves
+         the size and keeps the start fast. TrimMode partial leaves Somike.dll and the toolkits complete, so the
+         reflection-based JSON of the engine messages keeps working; that is what the two switched-off warnings are
+         about. Trimming also turns built-in COM off: use LibraryImport/GeneratedComInterface, not ComImport. -->
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <NoWarn>$(NoWarn);IL2026;IL2104</NoWarn>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <EngineDir Condition="'$(EngineDir)' == ''">$(MSBuildThisFileDirectory)..\..\build\ci\bin\</EngineDir>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.2" />
+    <!-- WinUI and what it needs (Foundation, InteractiveExperiences). The Microsoft.WindowsAppSDK package would
+         add AI, search and widget files that Somike does not use. -->
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.2" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="CommunityToolkit.WinUI.Controls.SettingsControls" Version="8.3.261208" />
   </ItemGroup>
@@ -35,4 +49,13 @@
     <None Include="$(EngineDir)somike_engine.dll;$(EngineDir)somike-apoctl.exe;$(EngineDir)somike_apo.dll"
           Condition="Exists('$(EngineDir)somike_engine.dll')" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <!-- Files of the Windows App SDK that Somike never loads: the message files for the 86 languages other than
+       English (the interface is English) and the web view control. -->
+  <Target Name="LeaveOutUnusedFiles" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
+                             Condition="'%(Extension)' == '.mui' and !$([System.String]::Copy('%(RelativePath)').StartsWith('en-us', StringComparison.OrdinalIgnoreCase))" />
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="$([System.String]::Copy('%(Filename)').Contains('WebView2'))" />
+    </ItemGroup>
+  </Target>
 </Project>
