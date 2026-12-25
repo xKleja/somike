@@ -54,7 +54,8 @@ public:
     // Opens (or creates) the key with REG_OPTION_BACKUP_RESTORE. With
     // SeRestorePrivilege enabled this bypasses the key's DACL, which is how
     // we write to TrustedInstaller-owned MMDevices keys without permanently
-    // changing their ownership or ACLs. The handle has KEY_WRITE access only.
+    // changing their ownership or ACLs. Without the privilege the key opens only
+    // if its DACL allows writing. The handle has KEY_WRITE access only.
     [[nodiscard]] static HRESULT CreateForRestore(HKEY root, const std::wstring& path,
                                                   Key& out) noexcept;
 
@@ -96,6 +97,9 @@ private:
 
 // Deletes a key and all its subkeys. S_OK if it did not exist.
 [[nodiscard]] HRESULT DeleteTree(HKEY root, const std::wstring& path) noexcept;
+
+// Renames the key `path` to `name`, keeping its place in the tree.
+[[nodiscard]] HRESULT RenameKey(HKEY root, const std::wstring& path, const std::wstring& name) noexcept;
 
 // Enables a privilege (e.g. SE_RESTORE_NAME) on the process token.
 [[nodiscard]] HRESULT EnablePrivilege(const wchar_t* privilege) noexcept;

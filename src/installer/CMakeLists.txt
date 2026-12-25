@@ -3,10 +3,12 @@
 add_library(somike_installer STATIC
     src/apo_registration.cpp
     src/audio_service.cpp
+    src/endpoint_backup.cpp
     src/endpoint_id.cpp
     src/endpoint_install.cpp
     src/fx_config.cpp
     src/install_plan.cpp
+    src/ring_access.cpp
     src/ring_file.cpp
 )
 add_library(somike::installer ALIAS somike_installer)

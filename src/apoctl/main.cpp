@@ -8,9 +8,15 @@
 //   somike-apoctl uninstall [--endpoint <id>|default | --all] [--restart-audio]
 //   somike-apoctl restart-audio
 //
-// Common: --report <file>  also write all output to <file> (UTF-8).
+//   install: --user <sid>       the account that uses Somike (default: whoever is
+//                               logged on to this session)
+//   common:  --report <file>    also write all output to <file> (UTF-8); for a
+//                               folder that only administrators can write to
+//            --report-pipe <n>  send all output to the app that started this
 // install/uninstall/restart-audio must run elevated; list/status work unelevated.
 #include <windows.h>
+#include <knownfolders.h>
+#include <shlobj.h>
 
 #include <algorithm>
 #include <format>
@@ -27,10 +33,13 @@
 #include "somike/core/audio_devices.h"
 #include "somike/core/com_init.h"
 #include "somike/core/elevated_tool.h"
+#include "somike/core/report_pipe.h"
+#include "somike/core/user_account.h"
 #include "somike/dsp/ring_writer.h"
 #include "somike/installer/endpoint_id.h"
 #include "somike/installer/fx_config.h"
 #include "somike/installer/install_plan.h"
+#include "somike/installer/ring_access.h"
 #include "somike/installer/system_install.h"
 #include "somike/protocol/apo_identity.h"
 #include "somike/protocol/shared_ring.h"
@@ -90,6 +99,12 @@ public:
         }
     }
 
+    void SendReport(const std::wstring& pipe) const {
+        if (!pipe.empty()) {
+            (void)core::SendReport(pipe, text::ToUtf8(text_));
+        }
+    }
+
 private:
     std::wstring text_;
 };
@@ -101,7 +116,9 @@ struct Options {
     inst::Strategy strategy = inst::Strategy::Auto;
     bool restart_audio = false;
     bool dry_run = false;
+    std::wstring user_sid;
     std::wstring report_path;
+    std::wstring report_pipe;
 };
 
 void PrintUsage(Output& out) {
@@ -116,6 +133,7 @@ void PrintUsage(Output& out) {
     out.Line(L"  somike-apoctl restart-audio   (reloads all audio effects, e.g. after an update)");
     out.Line();
     out.Line(L"Options:");
+    out.Line(L"  --user <sid>      install: the Windows account that uses Somike");
     out.Line(L"  --report <file>   also write all output to <file> (UTF-8)");
     out.Line();
     out.Line(L"install/uninstall/restart-audio require an elevated (administrator) prompt.");
@@ -154,6 +172,18 @@ std::optional<Options> ParseArguments(int argc, wchar_t** argv, Output& out) {
             auto v = value();
             if (!v) return std::nullopt;
             options.report_path = *v;
+        } else if (arg == L"--report-pipe") {
+            auto v = value();
+            if (!v) return std::nullopt;
+            options.report_pipe = *v;
+        } else if (arg == L"--user") {
+            auto v = value();
+            if (!v) return std::nullopt;
+            if (!inst::IsAccountSid(*v)) {
+                out.Line(std::format(L"Not the SID of a user account: {}", *v));
+                return std::nullopt;
+            }
+            options.user_sid = *v;
         } else if (arg == L"--all") {
             options.all = true;
         } else if (arg == L"--restart-audio") {
@@ -215,6 +245,8 @@ std::wstring DescribeEdit(const inst::RegistryEdit& edit) {
             return L"set    " + edit.name + L" = " + edit.string_value;
         case inst::RegistryEdit::Kind::SetMultiString:
             return L"set    " + edit.name + L" = [" + Join(edit.multi_value) + L"]";
+        case inst::RegistryEdit::Kind::SetDword:
+            return L"set    " + edit.name + L" = " + std::to_wstring(edit.dword_value);
         case inst::RegistryEdit::Kind::Delete:
             return L"delete " + edit.name;
     }
@@ -275,6 +307,8 @@ int CommandStatus(const Options& options, Output& out) {
     out.Line(L"Endpoint id:         " + id->full);
     out.Line(std::format(L"Somike:              {}", inst::ToString(inst::QueryInstallState(snapshot))));
     out.Line(std::format(L"Audio enhancements:  {}", snapshot.EffectsDisabled() ? L"DISABLED" : L"enabled"));
+    const std::wstring pack = inst::EffectPackName(snapshot);
+    out.Line(L"Windows effect pack: " + (pack.empty() ? std::wstring(L"(none)") : pack));
     out.Line(L"Endpoint effect:     " + snapshot.String(inst::fx::kEndpointEffect).value_or(L"(none)"));
     out.Line(L"Composite EFX chain: " + Join(snapshot.MultiString(inst::fx::kCompositeEndpointEffect)));
     out.Line(L"Stream effect:       " + snapshot.String(inst::fx::kStreamEffect).value_or(L"(none)"));
@@ -310,6 +344,15 @@ int CommandStatus(const Options& options, Output& out) {
                          state.consumer.frames_injected, state.consumer.underruns,
                          state.consumer.resyncs));
     return kExitOk;
+}
+
+// The account that gets access to the shared ring.
+std::wstring RingUser(const Options& options) {
+    if (!options.user_sid.empty()) {
+        return options.user_sid;
+    }
+    const std::wstring session_user = core::SessionUserSid();
+    return session_user.empty() ? core::CurrentUserSid() : session_user;
 }
 
 int CommandInstall(const Options& options, Output& out) {
@@ -351,10 +394,10 @@ int CommandInstall(const Options& options, Output& out) {
 
     inst::Report report;
     std::wstring installed_dll;
-    HRESULT hr = inst::DeployApoDll(core::ExecutableDirectory() + L"\\" + protocol::kApoDllName,
+    HRESULT hr = inst::DeployApoDll(core::ModuleDirectory() + L"\\" + protocol::kApoDllName,
                                     installed_dll, report);
     if (SUCCEEDED(hr)) hr = inst::RegisterApo(installed_dll);
-    if (SUCCEEDED(hr)) hr = inst::CreateRingFile(report);
+    if (SUCCEEDED(hr)) hr = inst::CreateRingFile(RingUser(options), report);
     if (SUCCEEDED(hr)) hr = inst::ApplyInstallPlan(*id, before, plan, options.strategy, report);
     out.Lines(report);
     if (FAILED(hr)) {
@@ -467,6 +510,15 @@ int CommandRestartAudio(Output& out) {
 }  // namespace
 
 int wmain(int argc, wchar_t** argv) {
+    // This process may run elevated on behalf of a user: load system DLLs from
+    // System32 only, and do not trust a %ProgramData% from that user's environment.
+    ::SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32);
+    PWSTR program_data = nullptr;
+    if (SUCCEEDED(::SHGetKnownFolderPath(FOLDERID_ProgramData, 0, nullptr, &program_data))) {
+        ::SetEnvironmentVariableW(L"ProgramData", program_data);
+    }
+    ::CoTaskMemFree(program_data);
+
     Output out;
     const core::ComInit com(COINIT_MULTITHREADED);
 
@@ -491,5 +543,6 @@ int wmain(int argc, wchar_t** argv) {
         PrintUsage(out);
     }
     out.SaveReport(options->report_path);
+    out.SendReport(options->report_pipe);
     return exit_code;
 }

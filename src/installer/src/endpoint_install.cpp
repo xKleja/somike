@@ -9,6 +9,7 @@
 
 #include "somike/common/hresult.h"
 #include "somike/common/registry.h"
+#include "somike/installer/endpoint_backup.h"
 #include "somike/installer/system_install.h"
 
 namespace somike::installer {
@@ -17,20 +18,12 @@ namespace {
 
 constexpr REGSAM kRead = KEY_READ | KEY_WOW64_64KEY;
 constexpr REGSAM kWrite = KEY_WRITE | KEY_WOW64_64KEY;
-constexpr wchar_t kKindFx[] = L"fx";
-constexpr wchar_t kKindProperties[] = L"props";
+// The backup is written under this name first and takes the place of the old
+// one in a single step, so there is a complete backup at any time.
+constexpr wchar_t kPendingSuffix[] = L".new";
+constexpr wchar_t kComplete[] = L"Complete";
 
-// One value we changed: what it was before, and exactly what we wrote.
-struct BackupEntry {
-    std::wstring kind;  // kKindFx or kKindProperties
-    std::wstring name;
-    std::optional<reg::RawValue> original;
-    std::optional<reg::RawValue> written;
-};
-
-std::wstring KeyPathFor(const EndpointId& id, const std::wstring& kind) {
-    return kind == kKindProperties ? PropertiesKeyPath(id) : FxPropertiesKeyPath(id);
-}
+std::wstring PendingKeyPath(const EndpointId& id) { return BackupKeyPath(id) + kPendingSuffix; }
 
 std::wstring UtcTimestamp() {
     SYSTEMTIME now{};
@@ -41,61 +34,87 @@ std::wstring UtcTimestamp() {
     return buffer;
 }
 
-HRESULT SaveBackup(const EndpointId& id, Strategy strategy,
-                   const std::vector<BackupEntry>& entries) {
-    const std::wstring root = BackupKeyPath(id);
-    if (const HRESULT hr = reg::DeleteTree(HKEY_LOCAL_MACHINE, root); FAILED(hr)) {
-        return hr;
-    }
+HRESULT WriteBackup(const std::wstring& path, const EndpointId& id, Strategy strategy,
+                    const std::vector<BackupEntry>& entries) {
     reg::Key key;
-    if (const HRESULT hr = reg::Key::Create(HKEY_LOCAL_MACHINE, root, kWrite, key); FAILED(hr)) {
-        return hr;
-    }
-    HRESULT hr = key.WriteString(L"EndpointId", id.full);
+    HRESULT hr = reg::Key::Create(HKEY_LOCAL_MACHINE, path, kWrite, key);
+    if (SUCCEEDED(hr)) hr = key.WriteString(L"EndpointId", id.full);
     if (SUCCEEDED(hr)) hr = key.WriteString(L"Strategy", ToString(strategy));
     if (SUCCEEDED(hr)) hr = key.WriteString(L"InstalledAtUtc", UtcTimestamp());
 
     for (std::size_t i = 0; SUCCEEDED(hr) && i < entries.size(); ++i) {
         const BackupEntry& entry = entries[i];
         reg::Key item;
-        hr = reg::Key::Create(HKEY_LOCAL_MACHINE, root + L"\\" + std::to_wstring(i), kWrite, item);
-        if (SUCCEEDED(hr)) hr = item.WriteString(L"Kind", entry.kind);
+        hr = reg::Key::Create(HKEY_LOCAL_MACHINE, path + L"\\" + std::to_wstring(i), kWrite, item);
+        if (SUCCEEDED(hr)) hr = item.WriteString(L"Kind", L"fx");
         if (SUCCEEDED(hr)) hr = item.WriteString(L"Name", entry.name);
         if (SUCCEEDED(hr)) hr = item.WriteDword(L"HasOriginal", entry.original ? 1 : 0);
         if (SUCCEEDED(hr) && entry.original) hr = item.WriteRaw(L"Original", *entry.original);
         if (SUCCEEDED(hr)) hr = item.WriteDword(L"HasWritten", entry.written ? 1 : 0);
         if (SUCCEEDED(hr) && entry.written) hr = item.WriteRaw(L"Written", *entry.written);
     }
+    if (SUCCEEDED(hr)) hr = key.WriteDword(kComplete, 1);
     return hr;
 }
 
-std::optional<std::vector<BackupEntry>> LoadBackup(const EndpointId& id) {
-    const std::wstring root = BackupKeyPath(id);
+HRESULT SaveBackup(const EndpointId& id, Strategy strategy, const std::vector<BackupEntry>& entries) {
+    const std::wstring pending = PendingKeyPath(id);
+    HRESULT hr = reg::DeleteTree(HKEY_LOCAL_MACHINE, pending);
+    if (SUCCEEDED(hr)) hr = WriteBackup(pending, id, strategy, entries);
+    if (SUCCEEDED(hr)) hr = reg::DeleteTree(HKEY_LOCAL_MACHINE, BackupKeyPath(id));
+    if (SUCCEEDED(hr)) hr = reg::RenameKey(HKEY_LOCAL_MACHINE, pending, id.guid);
+    return hr;
+}
+
+std::optional<std::vector<BackupEntry>> ReadBackup(const std::wstring& path) {
     reg::Key key;
-    if (FAILED(reg::Key::Open(HKEY_LOCAL_MACHINE, root, kRead, key))) {
+    if (FAILED(reg::Key::Open(HKEY_LOCAL_MACHINE, path, kRead, key))) {
         return std::nullopt;
     }
     std::vector<BackupEntry> entries;
     for (const std::wstring& sub : key.SubKeyNames()) {
         reg::Key item;
-        if (FAILED(reg::Key::Open(HKEY_LOCAL_MACHINE, root + L"\\" + sub, kRead, item))) {
+        if (FAILED(reg::Key::Open(HKEY_LOCAL_MACHINE, path + L"\\" + sub, kRead, item))) {
             continue;
         }
         BackupEntry entry;
-        entry.kind = item.ReadString(L"Kind").value_or(L"");
         entry.name = item.ReadString(L"Name").value_or(L"");
-        if (entry.name.empty() || (entry.kind != kKindFx && entry.kind != kKindProperties)) {
+        const bool has_original = item.ReadDword(L"HasOriginal").value_or(0) != 0;
+        const bool has_written = item.ReadDword(L"HasWritten").value_or(0) != 0;
+        if (has_original) entry.original = item.ReadRaw(L"Original");
+        if (has_written) entry.written = item.ReadRaw(L"Written");
+        // Never act on a damaged entry: a lost original would delete the value.
+        if (entry.name.empty() || item.ReadString(L"Kind") != L"fx" ||
+            has_original != entry.original.has_value() || has_written != entry.written.has_value()) {
             continue;
-        }
-        if (item.ReadDword(L"HasOriginal").value_or(0) != 0) {
-            entry.original = item.ReadRaw(L"Original");
-        }
-        if (item.ReadDword(L"HasWritten").value_or(0) != 0) {
-            entry.written = item.ReadRaw(L"Written");
         }
         entries.push_back(std::move(entry));
     }
     return entries;
+}
+
+bool IsComplete(const std::wstring& path) {
+    reg::Key key;
+    return SUCCEEDED(reg::Key::Open(HKEY_LOCAL_MACHINE, path, kRead, key)) &&
+           key.ReadDword(kComplete).value_or(0) == 1;
+}
+
+std::optional<std::vector<BackupEntry>> LoadBackup(const EndpointId& id) {
+    if (auto entries = ReadBackup(BackupKeyPath(id))) {
+        return entries;
+    }
+    // Interrupted between removing the old backup and renaming the new one.
+    return IsComplete(PendingKeyPath(id)) ? ReadBackup(PendingKeyPath(id)) : std::nullopt;
+}
+
+HRESULT DeleteBackup(const EndpointId& id) {
+    const HRESULT pending = reg::DeleteTree(HKEY_LOCAL_MACHINE, PendingKeyPath(id));
+    const HRESULT main = reg::DeleteTree(HKEY_LOCAL_MACHINE, BackupKeyPath(id));
+    return FAILED(main) ? main : pending;
+}
+
+HRESULT WriteValue(const reg::Key& key, const std::wstring& name, const std::optional<reg::RawValue>& value) {
+    return value ? key.WriteRaw(name, *value) : key.DeleteValue(name);
 }
 
 HRESULT ApplyEdits(const EndpointId& id, const std::vector<RegistryEdit>& edits) {
@@ -103,28 +122,11 @@ HRESULT ApplyEdits(const EndpointId& id, const std::vector<RegistryEdit>& edits)
         return S_OK;
     }
     reg::Key fx;
-    if (const HRESULT hr = reg::Key::CreateForRestore(HKEY_LOCAL_MACHINE, FxPropertiesKeyPath(id), fx);
-        FAILED(hr)) {
-        return hr;
+    HRESULT hr = reg::Key::CreateForRestore(HKEY_LOCAL_MACHINE, FxPropertiesKeyPath(id), fx);
+    for (std::size_t i = 0; SUCCEEDED(hr) && i < edits.size(); ++i) {
+        hr = WriteValue(fx, edits[i].name, ExpectedValue(edits[i]));
     }
-    for (const RegistryEdit& edit : edits) {
-        HRESULT hr = S_OK;
-        switch (edit.kind) {
-            case RegistryEdit::Kind::SetString:
-                hr = fx.WriteString(edit.name, edit.string_value);
-                break;
-            case RegistryEdit::Kind::SetMultiString:
-                hr = fx.WriteMultiString(edit.name, edit.multi_value);
-                break;
-            case RegistryEdit::Kind::Delete:
-                hr = fx.DeleteValue(edit.name);
-                break;
-        }
-        if (FAILED(hr)) {
-            return hr;
-        }
-    }
-    return S_OK;
+    return hr;
 }
 
 }  // namespace
@@ -134,116 +136,90 @@ HRESULT ApplyInstallPlan(const EndpointId& id, const FxSnapshot& before, const I
     if (plan.status == PlanStatus::Refused) {
         return E_ABORT;
     }
-
-    std::vector<BackupEntry> entries;
-    for (const RegistryEdit& edit : plan.fx_edits) {
-        entries.push_back({kKindFx, edit.name, before.Raw(edit.name), ExpectedValue(edit)});
-    }
-    if (plan.enable_effects) {
-        entries.push_back(
-            {kKindFx, fx::kDisableSysFx, before.disable_sysfx, reg::MakeDword(0)});
-    }
+    std::vector<BackupEntry> entries = BackupEntriesFor(before, plan);
     if (entries.empty()) {
         return S_OK;
     }
-
-    // Re-running on an installed endpoint (to re-enable effects, or to move a
-    // 0.1.0 stream-effect installation to the endpoint effect): keep the
-    // original values from the first installation, so uninstall restores the
-    // state from before Somike.
-    if (plan.status == PlanStatus::AlreadyInstalled || plan.status == PlanStatus::Upgrade) {
-        if (auto existing = LoadBackup(id)) {
-            for (BackupEntry& entry : entries) {
-                const auto it = std::find_if(existing->begin(), existing->end(), [&](const auto& e) {
-                    return e.kind == entry.kind && e.name == entry.name;
-                });
-                if (it != existing->end()) {
-                    entry.original = it->original;
-                    existing->erase(it);
-                }
-            }
-            entries.insert(entries.end(), existing->begin(), existing->end());
-        }
+    if (auto existing = LoadBackup(id)) {
+        entries = MergeBackup(std::move(*existing), std::move(entries), plan.status);
     }
 
-    // Backup first: if anything below fails half-way, uninstall can still
-    // restore the original state.
+    // Backup first: whatever fails below, removing Somike restores the
+    // original state.
     if (const HRESULT hr = SaveBackup(id, strategy, entries); FAILED(hr)) {
         report.push_back(L"Could not write the backup; nothing was changed: " +
                          win32::FormatHResult(hr));
         return hr;
     }
 
-    if (const HRESULT hr = ApplyEdits(id, plan.fx_edits); FAILED(hr)) {
-        report.push_back(L"Writing FxProperties failed: " + win32::FormatHResult(hr));
-        return hr;
-    }
+    std::vector<RegistryEdit> edits = plan.fx_edits;
     if (plan.enable_effects) {
-        reg::Key fx_key;
-        HRESULT hr =
-            reg::Key::CreateForRestore(HKEY_LOCAL_MACHINE, FxPropertiesKeyPath(id), fx_key);
-        if (SUCCEEDED(hr)) {
-            hr = fx_key.WriteDword(fx::kDisableSysFx, 0);
-        }
-        if (FAILED(hr)) {
-            report.push_back(L"Could not enable audio enhancements: " + win32::FormatHResult(hr));
-            return hr;
+        edits.push_back(RegistryEdit::SetDword(fx::kDisableSysFx, 0));
+    }
+    const HRESULT hr = ApplyEdits(id, edits);
+    if (FAILED(hr)) {
+        report.push_back(L"Changing the microphone's effects failed: " + win32::FormatHResult(hr));
+        if (plan.status == PlanStatus::Ready) {
+            // Do not leave half an installation behind.
+            Report rollback;
+            if (SUCCEEDED(RestoreEndpoint(id, rollback))) {
+                report.emplace_back(L"The microphone is back to how it was.");
+            } else {
+                report.insert(report.end(), rollback.begin(), rollback.end());
+            }
         }
     }
-    return S_OK;
+    return hr;
 }
 
 HRESULT RestoreEndpoint(const EndpointId& id, Report& report) {
-    HRESULT result = S_OK;
+    reg::Key reader;
+    const HRESULT opened = reg::Key::Open(HKEY_LOCAL_MACHINE, FxPropertiesKeyPath(id), kRead, reader);
+    if (opened == HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND)) {
+        // Unplugged for good, or the driver was reinstalled: do not bring back
+        // settings of a device that no longer has any.
+        return DeleteBackup(id);
+    }
+    if (FAILED(opened)) {
+        report.push_back(L"Could not read the microphone's effects: " + win32::FormatHResult(opened));
+        return opened;
+    }
 
-    if (auto backup = LoadBackup(id)) {
-        for (const BackupEntry& entry : *backup) {
-            const std::wstring path = KeyPathFor(id, entry.kind);
-            reg::Key reader;
-            std::optional<reg::RawValue> current;
-            if (SUCCEEDED(reg::Key::Open(HKEY_LOCAL_MACHINE, path, kRead, reader))) {
-                current = reader.ReadRaw(entry.name);
-            }
-            const bool unchanged = entry.written ? (current && *current == *entry.written)
-                                                 : !current.has_value();
-            if (!unchanged) {
+    // Every value on its own: one failure does not keep the others from being
+    // restored, and the backup stays for the next attempt.
+    HRESULT result = S_OK;
+    for (const BackupEntry& entry : LoadBackup(id).value_or(std::vector<BackupEntry>{})) {
+        switch (DecideRestore(entry, reader.ReadRaw(entry.name))) {
+            case RestoreAction::Nothing:
+                break;
+            case RestoreAction::KeepForeign:
                 report.push_back(L"Left " + entry.name +
-                                 L" untouched: it changed after installation (driver update?).");
-                continue;
+                                 L" as it is: it was changed after Somike was installed.");
+                break;
+            case RestoreAction::Restore: {
+                reg::Key writer;
+                HRESULT hr =
+                    reg::Key::CreateForRestore(HKEY_LOCAL_MACHINE, FxPropertiesKeyPath(id), writer);
+                if (SUCCEEDED(hr)) hr = WriteValue(writer, entry.name, entry.original);
+                if (FAILED(hr)) {
+                    report.push_back(L"Could not restore " + entry.name + L": " +
+                                     win32::FormatHResult(hr));
+                    result = hr;
+                }
+                break;
             }
-            reg::Key writer;
-            HRESULT hr = reg::Key::CreateForRestore(HKEY_LOCAL_MACHINE, path, writer);
-            if (SUCCEEDED(hr)) {
-                hr = entry.original ? writer.WriteRaw(entry.name, *entry.original)
-                                    : writer.DeleteValue(entry.name);
-            }
-            if (FAILED(hr)) {
-                report.push_back(L"Could not restore " + entry.name + L": " +
-                                 win32::FormatHResult(hr));
-                result = hr;
-            }
-        }
-        if (SUCCEEDED(result)) {
-            result = reg::DeleteTree(HKEY_LOCAL_MACHINE, BackupKeyPath(id));
         }
     }
 
     // Whatever the backup said, make sure no Somike CLSID is left behind.
-    const std::vector<RegistryEdit> leftovers = PlanRemoval(ReadFxSnapshot(id));
-    if (!leftovers.empty()) {
-        if (const HRESULT hr = ApplyEdits(id, leftovers); FAILED(hr)) {
-            report.push_back(L"Could not remove Somike from FxProperties: " +
-                             win32::FormatHResult(hr));
-            return hr;
-        }
+    if (const HRESULT hr = ApplyEdits(id, PlanRemoval(ReadFxSnapshot(id))); FAILED(hr)) {
+        report.push_back(L"Could not remove Somike from the microphone: " + win32::FormatHResult(hr));
+        return hr;
     }
-    return result;
+    return SUCCEEDED(result) ? DeleteBackup(id) : result;
 }
 
-bool HasBackup(const EndpointId& id) {
-    reg::Key key;
-    return SUCCEEDED(reg::Key::Open(HKEY_LOCAL_MACHINE, BackupKeyPath(id), kRead, key));
-}
+bool HasBackup(const EndpointId& id) { return LoadBackup(id).has_value(); }
 
 std::vector<EndpointId> EndpointsWithBackup() {
     std::vector<EndpointId> result;
@@ -257,10 +233,10 @@ std::vector<EndpointId> EndpointsWithBackup() {
                                   kRead, key))) {
             continue;
         }
-        if (auto full = key.ReadString(L"EndpointId")) {
-            if (auto id = ParseEndpointId(*full)) {
-                result.push_back(std::move(*id));
-            }
+        const auto id = ParseEndpointId(key.ReadString(L"EndpointId").value_or(L""));
+        const auto known = [&](const EndpointId& e) { return e.guid == id->guid; };
+        if (id && std::none_of(result.begin(), result.end(), known)) {
+            result.push_back(*id);
         }
     }
     return result;
