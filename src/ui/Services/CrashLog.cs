@@ -8,7 +8,8 @@ internal static class CrashLog
 {
     private const long MaxBytes = 256 * 1024;
 
-    public static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Somike");
+    /// <summary>Demo runs use a temporary folder, so they never touch the user's files.</summary>
+    public static string Folder { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Somike");
 
     public static void Write(Exception? exception, string message)
     {
