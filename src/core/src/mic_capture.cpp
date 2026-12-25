@@ -138,7 +138,6 @@ void MicCapture::Run(std::wstring endpoint_id, IMicSink* sink, HANDLE stop_event
     if (FAILED(hr)) {
         // Typically AUDCLNT_E_DEVICE_INVALIDATED (unplugged, format changed)
         // or E_ACCESSDENIED (privacy settings).
-        log::Info(L"Microphone test stream ended: {}", win32::FormatHResult(hr));
         error_.store(hr);
         state_.store(State::Failed, std::memory_order_release);
     } else {

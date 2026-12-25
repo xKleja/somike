@@ -179,5 +179,29 @@ TEST_F(EndpointRegistryTest, WorksWithTheDriverEffectKept) {
     EXPECT_EQ(Values(), before);
 }
 
+TEST_F(EndpointRegistryTest, ACheckpointUndoesInstallationExactly) {
+    ASSERT_EQ(fx.WriteString(fx::kEffectPack, pack), S_OK);
+    ASSERT_EQ(fx.WriteDword(fx::kDisableSysFx, 1), S_OK);
+    const auto before = Values();
+    const EndpointCheckpoint checkpoint = SaveCheckpoint(id);
+    ASSERT_EQ(Install(), S_OK);
+    ASSERT_EQ(RestoreCheckpoint(id, checkpoint, report), S_OK);
+    EXPECT_EQ(Values(), before);
+    EXPECT_FALSE(HasBackup(id));
+}
+
+TEST_F(EndpointRegistryTest, ACheckpointUndoesRemovalWithItsBackup) {
+    ASSERT_EQ(fx.WriteDword(fx::kDisableSysFx, 1), S_OK);
+    const auto original = Values();
+    ASSERT_EQ(Install(), S_OK);
+    const auto installed = Values();
+    const EndpointCheckpoint checkpoint = SaveCheckpoint(id);
+    ASSERT_EQ(Uninstall(), S_OK);
+    ASSERT_EQ(RestoreCheckpoint(id, checkpoint, report), S_OK);
+    EXPECT_EQ(Values(), installed);
+    ASSERT_EQ(Uninstall(), S_OK) << "and it can still be removed";
+    EXPECT_EQ(Values(), original);
+}
+
 }  // namespace
 }  // namespace somike::installer

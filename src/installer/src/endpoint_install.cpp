@@ -159,15 +159,6 @@ HRESULT ApplyInstallPlan(const EndpointId& id, const FxSnapshot& before, const I
     const HRESULT hr = ApplyEdits(id, edits);
     if (FAILED(hr)) {
         report.push_back(L"Changing the microphone's effects failed: " + win32::FormatHResult(hr));
-        if (plan.status == PlanStatus::Ready) {
-            // Do not leave half an installation behind.
-            Report rollback;
-            if (SUCCEEDED(RestoreEndpoint(id, rollback))) {
-                report.emplace_back(L"The microphone is back to how it was.");
-            } else {
-                report.insert(report.end(), rollback.begin(), rollback.end());
-            }
-        }
     }
     return hr;
 }
@@ -217,6 +208,45 @@ HRESULT RestoreEndpoint(const EndpointId& id, Report& report) {
         return hr;
     }
     return SUCCEEDED(result) ? DeleteBackup(id) : result;
+}
+
+EndpointCheckpoint SaveCheckpoint(const EndpointId& id) {
+    EndpointCheckpoint checkpoint{ReadFxSnapshot(id), LoadBackup(id), Strategy::Auto};
+    reg::Key key;
+    if (SUCCEEDED(reg::Key::Open(HKEY_LOCAL_MACHINE, BackupKeyPath(id), kRead, key))) {
+        checkpoint.strategy =
+            ParseStrategy(key.ReadString(L"Strategy").value_or(L"")).value_or(Strategy::Auto);
+    }
+    return checkpoint;
+}
+
+HRESULT RestoreCheckpoint(const EndpointId& id, const EndpointCheckpoint& checkpoint, Report& report) {
+    reg::Key reader;
+    const HRESULT opened = reg::Key::Open(HKEY_LOCAL_MACHINE, FxPropertiesKeyPath(id), kRead, reader);
+    if (opened == HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND)) {
+        return S_OK;  // unplugged meanwhile, or nothing was written yet
+    }
+    HRESULT result = opened;
+    const auto restore = [&](const wchar_t* name, const std::optional<reg::RawValue>& value) {
+        if (FAILED(opened) || reader.ReadRaw(name) == value) {
+            return;
+        }
+        reg::Key writer;
+        HRESULT hr = reg::Key::CreateForRestore(HKEY_LOCAL_MACHINE, FxPropertiesKeyPath(id), writer);
+        if (SUCCEEDED(hr)) hr = WriteValue(writer, name, value);
+        if (FAILED(hr)) {
+            report.push_back(std::wstring(L"Could not put back ") + name + L": " + win32::FormatHResult(hr));
+            result = hr;
+        }
+    };
+    for (const wchar_t* name : fx::kTrackedValues) {
+        restore(name, checkpoint.effects.Raw(name));
+    }
+    restore(fx::kDisableSysFx, checkpoint.effects.disable_sysfx);
+    if (FAILED(result)) {
+        return result;  // keep the newer backup: it knows what is still changed
+    }
+    return checkpoint.backup ? SaveBackup(id, checkpoint.strategy, *checkpoint.backup) : DeleteBackup(id);
 }
 
 bool HasBackup(const EndpointId& id) { return LoadBackup(id).has_value(); }
