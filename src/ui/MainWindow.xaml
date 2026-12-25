@@ -15,7 +15,7 @@
       <Grid RowDefinitions="*,Auto">
         <Frame x:Name="PageFrame"/>
         <!-- Its own row: a message never covers a control. -->
-        <InfoBar x:Name="MessageBar" Grid.Row="1" Margin="36,0,36,16" MaxWidth="{StaticResource PageMaxWidth}" Closed="OnMessageClosed"/>
+        <InfoBar x:Name="MessageBar" Grid.Row="1" Visibility="{x:Bind MessageBar.IsOpen, Mode=OneWay}" Margin="36,0,36,16" MaxWidth="{StaticResource PageMaxWidth}" Closed="OnMessageClosed"/>
       </Grid>
     </NavigationView>
   </Grid>
