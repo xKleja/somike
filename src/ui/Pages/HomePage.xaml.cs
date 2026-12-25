@@ -73,8 +73,6 @@ public sealed partial class HomePage : Page, INotifyPropertyChanged
         var voiceBelow = MicLabel.ActualWidth + 12 + picker + 24 + SendVoice.ActualWidth > space;
         VisualStateManager.GoToState(this, buttonBelow ? "ButtonBelow" : "ButtonBeside", false);
         VisualStateManager.GoToState(this, voiceBelow ? "VoiceBelow" : "VoiceBeside", false);
-        // Room for the usual longest title: nothing below it moves when the state changes.
-        StatusTitle.MinHeight = Measure(titleLines == 2 ? "A\nA" : "A").Height;
         FitTitle();
     }
 

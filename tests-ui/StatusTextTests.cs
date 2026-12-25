@@ -37,6 +37,7 @@ public class StatusTextTests
         Says(Base with { MuteMic = true }, "Others hear only your voice", "Start to send Spotify instead of your voice.");
         Says(Base with { SourceId = "" }, "Others hear only your voice", "Choose an app, then start.");
         Says(Base with { MicMutedInWindows = true }, "Others hear nothing", "Your microphone is muted in Windows. Unmute it, then start.");
+        Says(Base with { MicMutedInWindows = true, MicMuteInDevice = true }, "Others hear nothing", "Your microphone is muted in Windows. Start to send only Spotify.");
         Says(Base with { SourceId = "discord.exe" }, "Others hear only your voice", "If you start, people in a Discord call will hear themselves.");
         Says(Base with { Injector = new(true, EnhancementsOff: true) }, "Others hear only your voice", "Repair the microphone first, then start.");
     }
@@ -44,14 +45,16 @@ public class StatusTextTests
     [TestMethod]
     public void Sending()
     {
-        Says(Live, "Others hear Spotify and your voice", StatusText.Unmuted);
-        Says(Live with { MuteMic = true }, "Others hear Spotify, not your voice", StatusText.Unmuted);
-        Says(Live with { MicMutedInWindows = true }, "Others can't hear your voice", "Spotify may not get through while your microphone is muted in Windows.");
+        Says(Live, "Others hear Spotify and your voice", StatusText.Everywhere);
+        Says(Live with { MuteMic = true }, "Others hear Spotify, not your voice", StatusText.Everywhere);
+        Says(Live with { MicMutedInWindows = true, MicMuteInDevice = true }, "Others hear Spotify, not your voice", StatusText.Everywhere);
+        Says(Live with { MicMutedInWindows = true }, "Your microphone is muted in Windows", "Others may not hear the app either. Unmute it and switch off \"Send my voice too\" instead.");
+        Says(Live with { MicMutedInWindows = true, MuteMic = true }, "Your microphone is muted in Windows", "Others may not hear the app either. Unmute it in Windows.");
+        Says(Live with { Injector = new(true, MicInUse: true, NotRunning: true) }, "Others hear only your voice", "Spotify can't get through right now.");
         Says(Live with { Injector = new(true) }, "Others hear Spotify and your voice", "No app is using your microphone right now.");
         Says(Live with { SourceId = "vlc.exe" }, "Others hear VLC and your voice", "VLC is quiet right now.");
         Says(Live with { SourceId = "discord.exe" }, "Others hear Discord and your voice", "People in a Discord call will hear themselves.");
         Says(Live with { SourceId = "system" }, "Others hear all system audio and your voice", "People in a call will hear themselves.");
-        Says(Live with { Injector = new(true, NotRunning: true) }, "Others hear only your voice", "Spotify can't be sent until the microphone is repaired.");
         Says(Live with { SourceId = "system", Injector = new(true, EnhancementsOff: true) }, "Others hear only your voice", "All system audio can't be sent until the microphone is repaired.");
     }
 

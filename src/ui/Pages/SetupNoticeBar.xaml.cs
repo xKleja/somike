@@ -10,16 +10,18 @@ namespace Somike.Pages;
 public sealed partial class SetupNoticeBar : UserControl
 {
     private static EngineClient Engine => App.Current.Engine;
-    private SetupResult? last;
     private SetupNotice? shown, extra;
 
     public SetupNoticeBar()
     {
         InitializeComponent();
         SizeChanged += (_, e) => { if (e.NewSize.Width != e.PreviousSize.Width) Bar.MinHeight = 0; };
-        Loaded += (_, _) => { StatusFeed.Current.Changed += Refresh; Engine.SetupFinished += OnFinished; Refresh(); };
-        Unloaded += (_, _) => { StatusFeed.Current.Changed -= Refresh; Engine.SetupFinished -= OnFinished; };
+        Loaded += (_, _) => { StatusFeed.Current.Changed += Refresh; Refresh(); };
+        Unloaded += (_, _) => { StatusFeed.Current.Changed -= Refresh; };
     }
+
+    /// <summary>False on Home, where the status says that Windows mutes the microphone.</summary>
+    public bool WithMute { get; set; } = true;
 
     /// <summary>A problem only the page knows about. Shown when there is nothing more important.</summary>
     public SetupNotice? Extra
@@ -28,18 +30,10 @@ public sealed partial class SetupNoticeBar : UserControl
         set { if (extra == value) return; extra = value; Refresh(); }
     }
 
-    private void OnFinished(SetupResult result)
-    {
-        if (result.Action != "install") return;
-        last = result;
-        Refresh();
-    }
-
     private void Refresh()
     {
         var state = StatusFeed.Current.State;
-        if (state.Setup.Busy) last = null;
-        var notice = SetupNotice.For(state, last) ?? (state.View == "setup" ? null : extra);
+        var notice = SetupNotice.For(state, StatusFeed.Current.LastSetup, WithMute) ?? (state.View == "setup" ? null : extra);
         if (notice == shown) return;
         // One problem after another: a shorter text does not pull the page up again.
         Bar.MinHeight = shown is null || notice is null ? 0 : Bar.ActualHeight;
@@ -58,7 +52,7 @@ public sealed partial class SetupNoticeBar : UserControl
         switch (shown?.Action)
         {
             case NoticeAction.Repair: await SetupDialog.RepairAsync(XamlRoot); break;
-            case NoticeAction.UseDriverEffect: last = null; Engine.Send("setup", new { strategy = "composite" }); break;
+            case NoticeAction.UseDriverEffect: Engine.Send("setup", new { strategy = "composite" }); break;
             case NoticeAction.SoundSettings: await Windows.System.Launcher.LaunchUriAsync(new Uri("ms-settings:sound")); break;
             case NoticeAction.MicPrivacy: Engine.Send("mic.openPrivacy"); break;
         }

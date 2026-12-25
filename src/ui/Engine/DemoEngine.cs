@@ -10,7 +10,7 @@ namespace Somike.Engine;
 /// <summary>
 /// Fake engine for UI work and screenshots (--demo). Never touches audio, the registry or the network.
 /// Scenarios: main, live, waiting, error, setup, busy, effectpack, nomic, empty, playing.
-/// Home and setup: voicechat, system, replace, nosource, noapps, longnames, enhancements, update, muted, repairing, repairfailed, notrunning,
+/// Home and setup: voicechat, system, replace, nosource, noapps, longnames, enhancements, update, muted, mutedindevice, restartpc, repairing, repairfailed, notrunning,
 /// driver, cancelled, failed, refused. My mic: voice, noaccess, micfailed, effectmissing.
 /// flapping: everything that can change by itself does so every 0.3 to 2 s, nothing on screen may move because of it; one cause
 /// alone: flapping-mic, -problem, -live, -apps, -setup, -media.
@@ -211,6 +211,8 @@ public sealed class DemoEngine : IEngine
             case "update": Problem(new(true, NeedsUpdate: true)); break;
             case "notrunning": Problem(new(true, NotRunning: true)); break;
             case "muted": Source("spotify.exe"); state = state with { MicMutedInWindows = true, Injector = new(true, MicInUse: true) }; break;
+            case "mutedindevice": Source("spotify.exe"); state = state with { MicMutedInWindows = true, MicMuteInDevice = true, Injector = new(true, MicInUse: true) }; break;
+            case "restartpc": result = new { type = "setup.result", action = "install", outcome = "ok", message = "Somike is set up, but another audio service did not start again. Restart the PC.", restartPc = true }; break;
             case "repairing": Problem(new(true, EnhancementsOff: true)); state = state with { Setup = new(true, "Allow the Windows prompt. Sound pauses for a moment.") }; break;
             case "repairfailed": Problem(new(true, EnhancementsOff: true)); Outcome("failed", "Windows Audio did not start again"); break;
             case "driver": Outcome("refused"); break;

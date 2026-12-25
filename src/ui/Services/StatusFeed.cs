@@ -14,6 +14,7 @@ internal sealed class StatusFeed
     private readonly Stopwatch clock = Stopwatch.StartNew();
     private readonly DispatcherQueueTimer again = DispatcherQueue.GetForCurrentThread().CreateTimer();
     private Expected expected;
+    private string micOfLast = "";
     private TimeSpan expectedUntil;
 
     private StatusFeed()
@@ -22,13 +23,21 @@ internal sealed class StatusFeed
         again.Tick += (_, _) => Refresh();
         engine.StateChanged += Refresh;
         // Windows Audio has just restarted: what is fine now shows at once, a microphone that is late gets its time.
-        engine.SetupFinished += result => { Expect(result.Action == "uninstall" ? Expected.Anything : Expected.Improvement); Refresh(); };
+        engine.SetupFinished += result =>
+        {
+            LastSetup = result.Action == "install" ? result : null;
+            micOfLast = engine.State.MicId;
+            Expect(result.Action == "uninstall" ? Expected.Anything : Expected.Improvement);
+            Refresh();
+        };
         if (HasState) Refresh();
     }
 
     public static StatusFeed Current => current ??= new();
 
     public EngineState State { get; private set; } = new();
+    /// <summary>How the last setup or repair of this microphone ended; null while one runs and after the microphone changed.</summary>
+    public SetupResult? LastSetup { get; private set; }
     public event Action? Changed;
 
     /// <summary>The next changes are the user's doing, for example another microphone.</summary>
@@ -40,6 +49,8 @@ internal sealed class StatusFeed
     private void Refresh()
     {
         if (!HasState) return;
+        // A restart of the PC is still due with another microphone.
+        if (engine.State.Setup.Busy || (engine.State.MicId != micOfLast && LastSetup is { RestartPc: false })) LastSetup = null;
         State = calm.Update(engine.State, clock.Elapsed, clock.Elapsed < expectedUntil ? expected : Expected.Nothing);
         again.Stop();
         if (calm.Due is { } due)

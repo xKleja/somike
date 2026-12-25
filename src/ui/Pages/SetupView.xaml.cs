@@ -11,8 +11,8 @@ namespace Somike.Pages;
 public sealed partial class SetupView : UserControl, INotifyPropertyChanged
 {
     private static EngineClient Engine => App.Current.Engine;
-    private string checkedFor = "", mic = "", outcome = "";
-    private SetupResult? last;
+    private string checkedFor = "", outcome = "";
+    private static SetupResult? Last => StatusFeed.Current.LastSetup;
 
     public SetupView()
     {
@@ -48,8 +48,6 @@ public sealed partial class SetupView : UserControl, INotifyPropertyChanged
         var state = StatusFeed.Current.State;
         HasMic = state.Mics.Count > 0;
         Busy = state.Setup.Busy;
-        if (Busy || mic != state.MicId) last = null;  // the result belongs to one microphone
-        mic = state.MicId;
         StartButton.IsEnabled = !Busy && state.Mics.Any(m => m.Id == state.MicId);
         BusyText.Text = state.Setup.Message;
         ShowResult(state.Setup);
@@ -64,11 +62,11 @@ public sealed partial class SetupView : UserControl, INotifyPropertyChanged
 
     private void ShowResult(SetupProgress setup)
     {
-        outcome = Busy ? "" : last?.Outcome ?? (setup.Error ? "failed" : "");
+        outcome = Busy ? "" : Last?.Outcome ?? (setup.Error ? "failed" : "");
         (Result.Severity, Result.Title, Result.Message, ResultButton.Content) = outcome switch
         {
             "refused" => (InfoBarSeverity.Warning, SetupText.DriverEffectTitle, SetupText.DriverEffect, SetupText.DriverEffectButton),
-            "failed" => (InfoBarSeverity.Error, "Somike could not be set up", SetupText.Sentence(last?.Message is { Length: > 0 } text ? text : setup.Message), "Open logs"),
+            "failed" => (InfoBarSeverity.Error, "Somike could not be set up", SetupText.Sentence(Last?.Message is { Length: > 0 } text ? text : setup.Message), "Open logs"),
             _ => (InfoBarSeverity.Informational, "Setup was cancelled", "Nothing was changed. Somike needs the Windows permission once. You can try again any time.", ""),
         };
         ResultButton.Visibility = Show(outcome is "refused" or "failed");
@@ -83,7 +81,6 @@ public sealed partial class SetupView : UserControl, INotifyPropertyChanged
 
     private void OnFinished(SetupResult result)
     {
-        last = result.Action == "install" && result.Outcome != "ok" ? result : null;
         checkedFor = "";
         Refresh();
         if (!Result.IsOpen) return;

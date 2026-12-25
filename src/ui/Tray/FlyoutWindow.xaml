@@ -1,5 +1,5 @@
 <Window x:Class="Somike.Tray.FlyoutWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:local="using:Somike.Tray" xmlns:controls="using:Somike.Controls" Title="Somike">
+        xmlns:local="using:Somike.Tray" xmlns:controls="using:Somike.Controls" xmlns:services="using:Somike.Services" Title="Somike">
   <Window.SystemBackdrop><DesktopAcrylicBackdrop/></Window.SystemBackdrop>
   <Grid x:Name="Root" VerticalAlignment="Top" RowDefinitions="Auto,Auto" SizeChanged="OnContentSizeChanged">
     <Grid.KeyboardAccelerators><KeyboardAccelerator Key="Escape" Invoked="OnEscape"/></Grid.KeyboardAccelerators>
@@ -38,7 +38,7 @@
       </Grid>
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
         <TextBlock Text="Send my voice too" VerticalAlignment="Center" TextWrapping="Wrap"/>
-        <ToggleSwitch x:Name="VoiceSwitch" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Margin="0,0,-12,0" Toggled="OnVoiceToggled" AutomationProperties.Name="Send my voice too"/>
+        <ToggleSwitch x:Name="VoiceSwitch" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Margin="0,0,-12,0" Toggled="OnVoiceToggled" AutomationProperties.Name="Send my voice too" ToolTipService.ToolTip="{x:Bind services:StatusText.HowToMute}"/>
       </Grid>
       <Button x:Name="StartButton" HorizontalAlignment="Stretch" Click="OnStart"/>
     </StackPanel>
