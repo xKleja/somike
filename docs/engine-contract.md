@@ -19,7 +19,7 @@ only changes.
 | `toast` | `text`, `tone`: `info` or `err` |
 | `app.settings` | `settings`: `liveHotkey` `{vk,mods,label}` (vk 0: none), `liveHotkeyFailed` (another program uses it). Also the answer to every `app.set`, even a refused one |
 | `setup.preflight` | `usingMic`: [names], `playing`: [names], `effectPack`: "" or e.g. "Voice Clarity", `enhancementsOff`, `driverEffect` |
-| `setup.result` | `action`: `install`/`uninstall`, `id`: the microphone, `outcome`: `ok`/`cancelled`/`refused`/`failed`, `message` |
+| `setup.result` | `action`: `install`/`uninstall`, `id`: the microphone, `outcome`: `ok`/`cancelled`/`refused`/`failed`, `message`, `restartPc` |
 | `mic.state` | `settings` `{gainDb,highPass,noiseSuppression,suppression,gate,gateDb,compressor,limiter}`, `monitor`, `test`: `off`/`running`/`noaccess`/`failed` |
 | `mic.meter` | `live,effect,effectMissing,level,output,reduction,speech,gateOpen,suppressing` (dB), ~20/s while `mic.visible` |
 | `sb.library` | `library`: `ready`, `settings` `{micVolume,monitor,monitorVolume,stopHotkey,stopHotkeyFailed}`, `sounds` [`{id,name,emoji,color,volume,durationMs,hotkey,hotkeyFailed,broken,credit}`] |
@@ -33,7 +33,7 @@ only changes.
 { "view": "main|setup",
   "setup": { "busy": false, "message": "", "error": false },
   "mics": [{ "id": "", "name": "Microphone (fifine Microphone)", "isDefault": true, "installed": true }],
-  "micId": "", "micMutedInWindows": false,
+  "micId": "", "micMutedInWindows": false, "micMuteInDevice": true,
   "injector": { "installed": true, "enhancementsOff": false, "needsUpdate": false,
                 "micInUse": false, "notRunning": false, "effectPack": "" },
   "sources": [{ "id": "spotify.exe", "name": "Spotify", "iconKey": "spotify.exe",
@@ -47,8 +47,20 @@ only changes.
 counts for the app behind them. The last 8 apps the user chose stay listed with `running: false` while they are closed.
 `sourceId` is "" until something is chosen; it never becomes `system` by itself.
 
+`micMuteInDevice`: a mute in Windows silences the device itself, before Somike's effect, so an app that Somike sends
+should still be heard. `false`: Windows mutes in software, and whether that also silences what Somike sends is not known.
+
+`setup.result`: `ok` means that Windows opened the microphone with the new settings. After `failed` the microphone is as
+it was before, or runs without Somike; `message` says which, and when the PC has to be restarted. `message` is a whole
+text for the user in every case. `restartPc` is true when the PC has to be restarted, which can also
+follow `ok`: another audio service did not come back.
+
+`mic.state.test` keeps `noaccess` or `failed` while the engine tries again in the background (after 2, 5, 10, then every
+30 s).
+
 `notRunning`: an app records from the microphone, but Windows has not loaded Somike's effect. Windows Audio has to
-restart once; running `setup` again does that.
+restart once; running `setup` again does that. (An app that uses the microphone in exclusive mode looks the same:
+Windows runs no effects for it.)
 
 `effectPack` is non-empty when a Windows effect pack (e.g. Voice Clarity) is selected on the
 microphone and may keep Somike from running; `setup` switches it off and removing Somike brings

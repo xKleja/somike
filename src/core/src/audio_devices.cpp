@@ -98,7 +98,7 @@ std::vector<AudioEndpoint> EnumerateCaptureEndpoints() {
     return endpoints;
 }
 
-std::optional<bool> IsCaptureEndpointMuted(const std::wstring& endpoint_id) {
+std::optional<EndpointMute> QueryCaptureMute(const std::wstring& endpoint_id) {
     const ComPtr<IMMDeviceEnumerator> enumerator = CreateEnumerator();
     ComPtr<IMMDevice> device;
     ComPtr<IAudioEndpointVolume> volume;
@@ -111,7 +111,10 @@ std::optional<bool> IsCaptureEndpointMuted(const std::wstring& endpoint_id) {
     if (FAILED(volume->GetMute(&muted))) {
         return std::nullopt;
     }
-    return muted != FALSE;
+    DWORD hardware = 0;
+    const bool in_device = SUCCEEDED(volume->QueryHardwareSupport(&hardware)) &&
+                           (hardware & ENDPOINT_HARDWARE_SUPPORT_MUTE) != 0;
+    return EndpointMute{muted != FALSE, in_device};
 }
 
 std::optional<std::wstring> DefaultCaptureEndpointId() {

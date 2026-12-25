@@ -143,7 +143,9 @@ public partial class App : Application
         tray?.Dispose();
         Engine?.Dispose();
         instance?.Dispose();
-        Exit();
+        // Everything is saved and the audio has stopped. Taking the XAML windows apart now hangs or fails fast now and then
+        // when the flyout was open, so the process ends here instead.
+        Native.TerminateProcess(Native.GetCurrentProcess(), 0);
     }
 
     /// <summary>An error nobody handled: write it down, stop the audio, remove the icon, say so and end.</summary>

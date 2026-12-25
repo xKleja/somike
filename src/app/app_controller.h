@@ -133,7 +133,7 @@ private:
     std::vector<core::AudioEndpoint> microphones_;
     std::set<std::wstring> installed_mics_;  // ids Somike is set up on
     std::wstring mic_id_;
-    bool mic_muted_ = false;
+    core::EndpointMute mic_mute_;
     core::InjectorStatus injector_{};
     int unanswered_ = 0;  // status checks in a row where an app records, but the effect does not run
     bool outdated_ = false;  // see core::InstallationOutdated()
@@ -143,6 +143,7 @@ private:
     std::wstring live_message_;
     std::optional<Target> active_target_;
     std::uint64_t next_retry_ms_ = 0;
+    unsigned route_failures_ = 0;  // in a row
     float level_ = 0.0f;
 
     bool visible_ = false;

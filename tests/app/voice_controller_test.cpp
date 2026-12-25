@@ -94,5 +94,40 @@ TEST(MonitorFifo, WorksAcrossTwoThreads) {
     EXPECT_EQ(fifo->available(), 0u);
 }
 
+TEST(MicRetry, KeepsTheLastResultAndWaitsLongerEachTime) {
+    MicRetry retry;
+    EXPECT_EQ(retry.state(), MicTestState::Off);
+    std::uint64_t now = 1000;
+    for (const std::uint64_t wait : {2000, 5000, 10000, 30000, 30000}) {
+        retry.Started();
+        EXPECT_EQ(retry.Failed(now, E_FAIL), wait == 2000) << "the same error is logged once";
+        EXPECT_FALSE(retry.Due(now + wait - 1));
+        EXPECT_TRUE(retry.Due(now + wait));
+        now += wait;
+        retry.Started();
+        EXPECT_EQ(retry.state(), MicTestState::Failed) << "a retry in the background does not show";
+        EXPECT_FALSE(retry.Due(now)) << "one attempt at a time";
+    }
+    EXPECT_TRUE(retry.Failed(now, E_ACCESSDENIED)) << "another error is news";
+    EXPECT_EQ(retry.state(), MicTestState::NoAccess);
+    retry.Soon();
+    EXPECT_TRUE(retry.Due(now));
+}
+
+TEST(MicRetry, OnlyAStableStreamStartsOverWithShortWaits) {
+    MicRetry retry;
+    retry.Started();
+    EXPECT_TRUE(retry.Failed(0, E_FAIL));
+    retry.Started();
+    retry.Succeeded(2000);
+    EXPECT_EQ(retry.state(), MicTestState::Running);
+    EXPECT_FALSE(retry.Failed(2100, E_FAIL)) << "it broke at once: still the same problem";
+    EXPECT_FALSE(retry.Due(2100 + 4999));
+    retry.Started();
+    retry.Succeeded(8000);
+    EXPECT_TRUE(retry.Failed(60000, E_FAIL));
+    EXPECT_TRUE(retry.Due(62000));
+}
+
 }  // namespace
 }  // namespace somike::app

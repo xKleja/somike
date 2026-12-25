@@ -22,6 +22,8 @@ public sealed record EngineState
     public IReadOnlyList<Mic> Mics { get; init; } = [];
     public string MicId { get; init; } = "";
     public bool MicMutedInWindows { get; init; }
+    /// <summary>The microphone mutes itself: sound sent by Somike still gets through while Windows shows it as muted.</summary>
+    public bool MicMuteInDevice { get; init; }
     public Injector Injector { get; init; } = new();
     public IReadOnlyList<AudioApp> Sources { get; init; } = [];
     public string SourceId { get; init; } = "";
@@ -38,7 +40,7 @@ public sealed record Preflight
     public bool EnhancementsOff { get; init; }
     public bool DriverEffect { get; init; }
 }
-public sealed record SetupResult(string Action, string Outcome, string Message = "", string Id = "");
+public sealed record SetupResult(string Action, string Outcome, string Message = "", string Id = "", bool RestartPc = false);
 public sealed record VoiceSettings(double GainDb = 0, bool HighPass = false, bool NoiseSuppression = false,
     double Suppression = 1, bool Gate = false, double GateDb = -50, bool Compressor = false, bool Limiter = true);
 public sealed record VoiceState(VoiceSettings Settings, bool Monitor = false, string Test = "off");

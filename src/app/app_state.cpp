@@ -59,6 +59,7 @@ std::string SerializeStateMessage(const UiState& s) {
         {"mics", std::move(mics)},
         {"micId", s.mic_id},
         {"micMutedInWindows", s.mic_muted_in_windows},
+        {"micMuteInDevice", s.mic_mute_in_device},
         {"injector",
          {{"installed", s.installed},
           {"enhancementsOff", s.enhancements_off},
@@ -114,12 +115,13 @@ std::string SerializePreflight(const SetupPreflight& p) {
 }
 
 std::string SerializeSetupResult(SetupAction action, std::string_view mic_id, SetupOutcome outcome,
-                                 std::string_view message) {
+                                 std::string_view message, bool restart_pc) {
     return Dump({{"type", "setup.result"},
                  {"action", action == SetupAction::Install ? "install" : "uninstall"},
                  {"id", std::string(mic_id)},
                  {"outcome", ToString(outcome)},
-                 {"message", std::string(message)}});
+                 {"message", std::string(message)},
+                 {"restartPc", restart_pc}});
 }
 
 std::string SerializeVoiceState(const dsp::VoiceParams& p, bool monitoring, MicTestState test) {
