@@ -8,7 +8,7 @@ virtual audio device and without users changing their microphone settings?
 **Answer: yes**, through a capture-side *system effect Audio Processing
 Object (APO)* registered on the physical microphone's endpoint. It comes with
 a set of real limitations (below), the most important being one-time
-administrator rights, code signing for distribution, and that apps opening
+administrator rights and that apps opening
 the microphone in exclusive mode are not reached. (Raw mode is reached
 because the APO is the *endpoint* effect; see the table in section 4.)
 
@@ -46,7 +46,7 @@ works in practice on Windows 10/11.
 
 ## 3. The chosen design in one paragraph
 
-`somike.exe` captures the selected app with the **WASAPI process-loopback**
+The app captures the selected app with the **WASAPI process-loopback**
 API (`AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK`, include or exclude a
 process tree) and writes canonical 48 kHz stereo float audio into a ring
 buffer in a shared memory-mapped file. `somike_apo.dll`, registered as the
@@ -64,18 +64,20 @@ missing or stale, it passes the microphone through unchanged. Details:
 |---|---|---|
 | `MMDevices` keys are owned by TrustedInstaller | even admins cannot write FxProperties normally | the elevated installer enables `SeRestorePrivilege` and opens keys with `REG_OPTION_BACKUP_RESTORE`: no ownership/ACL changes left behind |
 | Effects load when the audio graph is built | install/uninstall needs an audio-service restart (or reboot) | `--restart-audio`; the UI asks first |
-| Writing FxProperties directly is **not an officially supported** installation route (drivers are expected to declare APOs in their INF) | driver reinstall/update can overwrite the configuration | lossless backup of every touched value; status check in the UI; **Repair** button |
+| Writing FxProperties directly is **not an officially supported** installation route (drivers are expected to declare APOs in their INF) | driver reinstall/update can overwrite the configuration | lossless backup of every touched value; status check and **Repair** in the app |
 | Existing driver (OEM) endpoint effects, e.g. array beamforming | replacing them would degrade the mic | `auto` strategy never displaces them; `composite` chains after them (Win10 1803+ composite keys, interaction with the single key undocumented, so marked experimental); `replace` only on explicit request, restored on uninstall. OEM stream/mode effects are not touched |
 | Legacy LFX/GFX-only devices | adding a modern effect makes Windows ignore LFX/GFX | `auto` refuses; explicit strategy required |
 | "Audio enhancements" switched off (`PKEY_AudioEndpoint_Disable_SysFx`, stored in `FxProperties`) | no APO runs at all | detected; install re-enables it (and backs up the old value) |
 | Windows disables system effects after APO failures or hangs | one buggy APO can switch off all enhancements of the device; **observed**: Windows set `Disable_SysFx = 1` within seconds when the APO refused aggregation, and when it blocked in `OutputDebugString` | the APO supports aggregation and `IAudioSystemEffects3`, never blocks or fails for tolerable conditions, treats shared memory as untrusted, and passes through on any error |
 | **RAW mode** capture | Windows skips stream (SFX) and mode (MFX) effects for raw streams. **Observed**: Discord's voice engine records in raw mode, so version 0.1.0 (a stream effect) was silent in Discord | Somike registers as the **endpoint effect**, which Microsoft documents as "always applied, even to raw streams"; verified with `somike-selftest --modes` (default, communications, raw, communications+raw all receive the tone). 0.1.0 installations are upgraded by `install` / **Update** |
 | Exclusive-mode capture | no effects at all | inherent; documented. Voice apps use shared mode |
+| Windows 11 effect packs such as Voice Clarity | Windows can use the selected pack instead of the configured effects, so Somike may not run | the app detects a selected pack and says so; setup switches it off and removal restores it |
+| Anti-cheat software | it may object to any change around the audio engine or the microphone; what it accepts is not published | Somike never opens, reads or changes a game process, only the Windows audio engine loads its effect. No promise is possible |
 | App-side processing (noise suppression, AGC) | music may be filtered after injection | user setting in the consuming app |
-| **Code integrity: Smart App Control / WDAC** | unsigned binaries are blocked, including DLLs loaded into `audiodg.exe`. Observed on the development machine, where SAC blocked the freshly built executables | sign release builds (Authenticode via Azure Trusted Signing or an OV/EV certificate). Per Microsoft, an unsigned APO also fails to load when the graph runs protected (DRM) content |
-| Process loopback needs build 20348+ | Windows 10 (last build 19045) cannot capture per app; in practice Windows 11 only (or Windows Server 2022+) | documented; the setup program refuses older builds |
+| **Code integrity: Smart App Control / WDAC** | unsigned binaries are blocked, including DLLs loaded into `audiodg.exe`. Observed on the development machine, where SAC blocked the freshly built executables | not solved: the releases are not signed, and the README says so. Per Microsoft, an unsigned APO also fails to load when the graph runs protected (DRM) content |
+| Process loopback needs build 20348+ | Windows 10 (last build 19045) cannot capture per app; in practice Windows 11 only (or Windows Server 2022+) | documented; the setup program needs Windows 11 |
 | ARM64 Windows | the audio engine is native ARM64 and cannot load an x64 APO | the setup program refuses ARM64; an ARM64(EC) APO build is a future option |
-| *All system audio* includes voice-chat output | other participants hear themselves | per-app routing is the default recommendation; UI wording warns |
+| *All system audio* includes voice-chat output | other participants hear themselves | per-app routing is the default; the app warns |
 | Diagnostics block is shared by all APO instances | status shows "the injector is alive somewhere", not per microphone | sufficient for v0.1; per-endpoint slots are a protocol v2 candidate |
 
 ## 5. If the APO route is not available: the best alternative

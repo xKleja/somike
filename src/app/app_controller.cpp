@@ -8,7 +8,9 @@
 #include "somike/common/strings.h"
 #include "somike/core/audio_sessions.h"
 #include "somike/core/process_tree.h"
+#include "somike/installer/endpoint_id.h"
 #include "somike/installer/fx_config.h"
+#include "somike/installer/install_plan.h"
 
 namespace somike::app {
 
@@ -18,6 +20,7 @@ constexpr float kMaxInjectGain = 2.0f;
 constexpr std::uint64_t kSourcesIntervalMs = 1500;
 constexpr std::uint64_t kStatusIntervalMs = 1000;
 constexpr std::uint64_t kMicsIntervalMs = 5000;
+constexpr std::uint64_t kIdleFactor = 6;  // nobody is looking and nothing is live
 constexpr std::uint64_t kRetryDelayMs = 2000;
 constexpr std::uint64_t kSaveDelayMs = 1500;
 
@@ -47,19 +50,21 @@ std::wstring DescribeRouteError(HRESULT hr, const std::wstring& source) {
 
 }  // namespace
 
-AppController::AppController(std::wstring settings_path)
+AppController::AppController(std::wstring settings_path, std::wstring soundboard_directory)
     : settings_path_(std::move(settings_path)),
       settings_(core::LoadSettings(settings_path_)),
-      soundboard_(DefaultSoundboardDirectory(), router_) {
+      soundboard_(std::move(soundboard_directory), router_) {
     // An empty source in an existing settings file means "all system audio";
     // without a settings file nothing is chosen yet (first run).
     if (FileExists(settings_path_)) {
         source_id_ = settings_.source_executable.empty() ? std::wstring(kSystemSource)
                                                          : Lower(settings_.source_executable);
     }
+    soundboard_.SetReservedHotkey(settings_.live_hotkey);
     RefreshMicrophones();
     RefreshSources();
     RefreshInjector();
+    outdated_ = core::InstallationOutdated();
     voice_.Apply(settings_.voice);
     if (source_id_.empty()) {
         // First run: preselect whatever is playing right now.
@@ -80,34 +85,41 @@ AppController::~AppController() {
 // periodic work
 // ---------------------------------------------------------------------------
 void AppController::Tick(std::uint64_t now_ms) {
+    router_.KeepAlive();
+    const std::uint64_t factor = visible_ || live_requested_ ? 1 : kIdleFactor;
     if (now_ms >= next_mics_ms_) {
         RefreshMicrophones();
-        next_mics_ms_ = now_ms + kMicsIntervalMs;
+        next_mics_ms_ = now_ms + kMicsIntervalMs * factor;
     }
     if (now_ms >= next_sources_ms_) {
         RefreshSources();
-        next_sources_ms_ = now_ms + kSourcesIntervalMs;
+        next_sources_ms_ = now_ms + kSourcesIntervalMs * factor;
     }
     if (now_ms >= next_status_ms_) {
         RefreshInjector();
-        next_status_ms_ = now_ms + kStatusIntervalMs;
+        next_status_ms_ = now_ms + kStatusIntervalMs * factor;
     }
     UpdateRoute(now_ms);
     soundboard_.Tick(now_ms);
     voice_.Tick(now_ms, settings_.voice, mic_id_);
-
-    const float peak = router_.routing() ? router_.TakePeak() * settings_.inject_gain : 0.0f;
-    level_ = std::max(std::min(peak, 1.0f), level_ * 0.55f);
 
     if (settings_dirty_ && now_ms >= next_save_ms_) {
         SaveSettings();
     }
 }
 
+void AppController::SetVisible(bool visible) {
+    if (visible && !visible_) {
+        next_mics_ms_ = next_sources_ms_ = next_status_ms_ = 0;  // the next tick refreshes everything
+    }
+    visible_ = visible;
+}
+
 void AppController::RefreshNow() {
     RefreshMicrophones();
     RefreshSources();
     RefreshInjector();
+    outdated_ = core::InstallationOutdated();
     next_retry_ms_ = 0;
     UpdateRoute(::GetTickCount64());
 }
@@ -130,6 +142,7 @@ void AppController::RefreshSources() {
             entry.root_pid = core::FindAppRoot(processes, session.process_id);
             entry.running = true;
             entry.active = session.active;
+            entry.voice_chat = core::IsVoiceChatApp(session.executable);
             apps.push_back(std::move(entry));
         } else if (session.active && !existing->active) {
             existing->active = true;
@@ -172,6 +185,7 @@ void AppController::RefreshSources() {
             entry.image_path = seen->second.image_path;
         }
         entry.name = CachedFriendlyName(entry.image_path, entry.executable);
+        entry.voice_chat = core::IsVoiceChatApp(entry.executable);
         apps.push_back(std::move(entry));
     }
 
@@ -193,12 +207,22 @@ void AppController::RefreshSources() {
     system.running = true;
     system.active = true;
     system.system = true;
+    system.voice_chat = std::any_of(apps.begin(), apps.end(),
+                                    [](const SourceEntry& e) { return e.voice_chat && e.running; });
     apps.push_back(std::move(system));
     sources_ = std::move(apps);
 }
 
 void AppController::RefreshMicrophones() {
     microphones_ = core::EnumerateCaptureEndpoints();
+    installed_mics_.clear();
+    for (const core::AudioEndpoint& mic : microphones_) {
+        const auto id = installer::ParseEndpointId(mic.id);
+        if (id && installer::QueryInstallState(installer::ReadFxSnapshot(*id)) !=
+                      installer::InstallState::NotInstalled) {
+            installed_mics_.insert(mic.id);
+        }
+    }
     const auto has = [&](const std::wstring& id) {
         return !id.empty() && std::any_of(microphones_.begin(), microphones_.end(),
                                           [&](const core::AudioEndpoint& m) { return m.id == id; });
@@ -308,8 +332,7 @@ void AppController::SelectSource(const std::wstring& id) {
     } else {
         settings_.source_executable = entry != sources_.end() ? entry->executable : normalized;
     }
-    settings_dirty_ = true;
-    next_save_ms_ = ::GetTickCount64() + kSaveDelayMs;
+    MarkDirty();
     if (entry == sources_.end()) {
         RefreshSources();  // e.g. --source for an app that is not running yet
     }
@@ -327,22 +350,19 @@ void AppController::SetLive(bool on) {
 void AppController::SetInjectGain(float gain) {
     settings_.inject_gain = std::clamp(gain, 0.0f, kMaxInjectGain);
     router_.SetGains(settings_.inject_gain, settings_.mute_microphone);
-    settings_dirty_ = true;
-    next_save_ms_ = ::GetTickCount64() + kSaveDelayMs;
+    MarkDirty();
 }
 
 void AppController::SetMuteMicrophone(bool mute) {
     settings_.mute_microphone = mute;
     router_.SetGains(settings_.inject_gain, settings_.mute_microphone);
-    settings_dirty_ = true;
-    next_save_ms_ = ::GetTickCount64() + kSaveDelayMs;
+    MarkDirty();
 }
 
 void AppController::SetVoiceParams(const dsp::VoiceParams& params) {
     settings_.voice = dsp::SanitizeVoiceParams(params);
     voice_.Apply(settings_.voice);
-    settings_dirty_ = true;
-    next_save_ms_ = ::GetTickCount64() + kSaveDelayMs;
+    MarkDirty();
 }
 
 void AppController::SelectMicrophone(const std::wstring& id) {
@@ -352,9 +372,54 @@ void AppController::SelectMicrophone(const std::wstring& id) {
     }
     mic_id_ = id;
     settings_.microphone_id = id;
+    MarkDirty();
+    RefreshInjector();
+}
+
+void AppController::MarkDirty() {
     settings_dirty_ = true;
     next_save_ms_ = ::GetTickCount64() + kSaveDelayMs;
-    RefreshInjector();
+}
+
+std::string AppController::SetLiveHotkey(const core::Hotkey& hotkey) {
+    if (!hotkey.empty() && !core::IsAllowedHotkey(hotkey.vk, hotkey.mods)) {
+        return kHotkeyRule;
+    }
+    if (const std::string owner = soundboard_.HotkeyOwner(hotkey); !owner.empty()) {
+        return owner + " already uses " + hotkey.label + ".";
+    }
+    settings_.live_hotkey = hotkey;
+    soundboard_.SetReservedHotkey(hotkey);
+    MarkDirty();
+    return {};
+}
+
+SetupPreflight AppController::CheckSetup() const {
+    SetupPreflight result;
+    // One line per app, however many processes it has.
+    const auto names = [&](const std::vector<core::AudioSource>& sessions) {
+        std::vector<std::string> apps;
+        for (const core::AudioSource& session : sessions) {
+            if (!session.active) {
+                continue;
+            }
+            std::string name = U8(core::FriendlyAppName(session.image_path, session.executable));
+            if (std::find(apps.begin(), apps.end(), name) == apps.end()) {
+                apps.push_back(std::move(name));
+            }
+        }
+        return apps;
+    };
+    result.using_mic = names(core::EnumerateMicrophoneUsers());
+    result.playing = names(core::EnumerateAudioSources());
+    if (const auto id = installer::ParseEndpointId(mic_id_)) {
+        const installer::FxSnapshot snapshot = installer::ReadFxSnapshot(*id);
+        result.effect_pack = U8(installer::EffectPackName(snapshot));
+        result.enhancements_off = snapshot.EffectsDisabled();
+        result.driver_effect = installer::PlanInstall(snapshot, installer::Strategy::Auto).status ==
+                               installer::PlanStatus::Refused;
+    }
+    return result;
 }
 
 void AppController::SetSetupProgress(bool busy, std::wstring message, bool error) {
@@ -372,14 +437,9 @@ const SourceEntry* AppController::SelectedSource() const {
     return it == sources_.end() ? nullptr : &*it;
 }
 
-std::wstring AppController::selected_source_name() const {
-    const SourceEntry* source = SelectedSource();
-    return source != nullptr ? source->name : std::wstring{};
-}
-
-std::wstring AppController::selected_microphone_name() const {
+std::wstring AppController::MicrophoneName(const std::wstring& id) const {
     const auto it = std::find_if(microphones_.begin(), microphones_.end(),
-                                 [&](const core::AudioEndpoint& m) { return m.id == mic_id_; });
+                                 [&](const core::AudioEndpoint& m) { return m.id == id; });
     return it == microphones_.end() ? std::wstring{} : it->name;
 }
 
@@ -407,33 +467,41 @@ UiState AppController::BuildUiState() const {
     const bool installed = injector_.endpoint_valid &&
                            injector_.install_state != installer::InstallState::NotInstalled;
     s.installed = installed && injector_.ring_available;
-    s.setup_view = !installed || microphones_.empty();
+    // Installed by another Windows user: this account still has to run setup
+    // once to get access to the shared ring.
+    s.setup_view = !s.installed || microphones_.empty();
     s.setup_busy = setup_busy_;
     s.setup_message = U8(setup_message_);
     s.setup_error = setup_error_;
 
     for (const core::AudioEndpoint& mic : microphones_) {
-        s.mics.push_back({U8(mic.id), U8(mic.name), mic.is_default});
+        s.mics.push_back({U8(mic.id), U8(mic.name), mic.is_default, installed_mics_.contains(mic.id)});
     }
     s.mic_id = U8(mic_id_);
     s.mic_muted_in_windows = mic_muted_;
     s.enhancements_off = installed && injector_.effects_disabled;
-    s.needs_update = installed && installer::NeedsUpgrade(injector_.install_state);
+    s.needs_update = installed && (outdated_ || installer::NeedsUpgrade(injector_.install_state));
     s.mic_in_use = injector_.apo_alive;
+    s.effect_pack = U8(injector_.effect_pack);
 
     for (const SourceEntry& e : sources_) {
         s.sources.push_back({U8(e.id), U8(e.name), e.image_path.empty() ? std::string{} : U8(e.id),
-                             e.running, e.active, e.system});
+                             e.running, e.active, e.system, e.voice_chat});
     }
     s.source_id = U8(source_id_);
 
     s.live_on = live_requested_;
     s.live_phase = live_requested_ ? phase_ : LivePhase::Off;
     s.live_message = U8(live_message_);
-    s.level = phase_ == LivePhase::Live ? level_ : 0.0f;
     s.gain = settings_.inject_gain;
     s.mute_mic = settings_.mute_microphone;
     return s;
+}
+
+float AppController::ReadLevel() {
+    const float peak = phase_ == LivePhase::Live ? router_.TakePeak() * settings_.inject_gain : 0.0f;
+    level_ = phase_ == LivePhase::Live ? std::max(std::min(peak, 1.0f), level_ * 0.86f) : 0.0f;
+    return level_ < 0.005f ? 0.0f : level_;
 }
 
 void AppController::SaveSettings() {

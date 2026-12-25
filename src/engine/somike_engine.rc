@@ -1,0 +1,5 @@
+#define SOMIKE_FILE_DESCRIPTION "Somike audio engine"
+#define SOMIKE_INTERNAL_NAME "somike_engine"
+#define SOMIKE_ORIGINAL_FILENAME "somike_engine.dll"
+#define SOMIKE_FILE_TYPE VFT_DLL
+#include "somike/common/version_info.rc.inc"

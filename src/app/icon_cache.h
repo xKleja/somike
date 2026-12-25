@@ -1,5 +1,5 @@
 // App icons for the source tiles: the executable's shell icon rendered to a
-// PNG data URL ("data:image/png;base64,...") the HTML UI can show directly.
+// PNG data URL ("data:image/png;base64,...") the UI can show directly.
 #pragma once
 
 #include <map>

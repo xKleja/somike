@@ -1,226 +1,178 @@
-; Somike setup program (Inno Setup 6.3 or newer).
+; Somike setup program (Inno Setup 6.7).
 ;
-; Build it with scripts/build-installer.ps1, which passes:
-;   /DAppVersion=1.0.0             full version (with a pre-release suffix such as -beta.1, if any)
-;   /DAppVersionNumeric=1.0.0      numeric part, for the file version resource
-;   /DPayloadDir=<dir>             output of `cmake --install`
-;   /DOutputDir=<dir>              where Somike-Setup-<version>.exe is written
-;   /DWebView2Bootstrapper=<file>  optional: MicrosoftEdgeWebview2Setup.exe,
-;                                  run when the WebView2 Runtime is missing
+; Build it with scripts/publish.ps1 -Installer (or scripts/build-installer.ps1), which passes:
+;   /DAppVersion=2.0.0         full version (with a pre-release suffix such as -beta.1, if any)
+;   /DAppVersionNumeric=2.0.0  numeric part, for the file version resource
+;   /DPayloadDir=<dir>         the folder made by scripts/publish.ps1
+;   /DDryRun                   optional: accept an incomplete payload (to check this script)
 ;
 ; What it does beyond copying files:
-; - installs to %ProgramFiles%\Somike, the directory somike-apoctl also uses
-;   for the APO DLL, so audiodg.exe loads the DLL straight from the app folder;
-; - fresh install: optionally connects Somike to the default microphone (the
-;   setup program is elevated already, so no second Windows prompt);
-; - update: the old APO DLL may be loaded by audiodg.exe; it is moved aside
-;   and Windows Audio is restarted so the new version runs;
-; - uninstall: removes Somike from every microphone first (restoring the
-;   original effect configuration), then deletes the files.
+; - installs to %ProgramFiles%\Somike, where somike-apoctl registers the audio effect (somike_apo.dll)
+;   and where only administrators can change it: Windows loads that file into its audio engine;
+; - asks a running Somike to exit and waits. It never ends a process itself;
+; - update: replaces everything in the folder, also what 1.0 left there. If Windows is using the old audio
+;   effect, the file is moved aside and Windows Audio restarts; the Ready page says so first;
+; - uninstall: gives every microphone its original settings back before any file is deleted.
+; Starting with Windows is a switch in the app: setup runs as administrator, which can be another account.
 
+#if Ver < EncodeVer(6,7,0)
+  #error Inno Setup 6.7 or newer is needed (winget install JRSoftware.InnoSetup)
+#endif
 #ifndef AppVersion
   #error Pass /DAppVersion=<version> (see scripts/build-installer.ps1)
 #endif
 #ifndef AppVersionNumeric
-  #define AppVersionNumeric "0.0.0"
+  #error Pass /DAppVersionNumeric=<x.y.z> (see scripts/build-installer.ps1)
 #endif
-#define RepoRoot AddBackslash(SourcePath) + ".."
 #ifndef PayloadDir
-  #define PayloadDir RepoRoot + "\build\release\package"
-#endif
-#ifndef OutputDir
-  #define OutputDir RepoRoot + "\build\installer"
+  #error Pass /DPayloadDir=<dir> (see scripts/build-installer.ps1)
 #endif
 
+#define RequireFile(str Name) \
+  FileExists(PayloadDir + "\" + Name) ? "" : Error(Name + " is missing in " + PayloadDir)
+#ifndef DryRun
+  #expr RequireFile("Somike.exe")
+  #expr RequireFile("Somike.pri")
+  #expr RequireFile("somike_engine.dll")
+  #expr RequireFile("somike-apoctl.exe")
+  #expr RequireFile("somike_apo.dll")
+  #expr RequireFile("somike-selftest.exe")
+#endif
+#if FileExists(PayloadDir + "\somike_apo.dll")
+  #define ApoHash GetSHA256OfFile(PayloadDir + "\somike_apo.dll")
+#else
+  #define ApoHash ""
+#endif
+
+#define Assets AddBackslash(SourcePath) + "..\src\ui\Assets"
+#define Repo "https://github.com/xKleja/somike"
+
 [Setup]
+; The AppId of the original Somike 1.0: its installations are updated in place.
 AppId={{88DD7E1A-5478-441D-8444-9CAE45D20948}
 AppName=Somike
 AppVersion={#AppVersion}
 AppVerName=Somike {#AppVersion}
-AppPublisher=Somike contributors
-AppPublisherURL=https://eric-mr.github.io/somike/
-AppSupportURL=https://github.com/Eric-MR/somike/issues
-AppUpdatesURL=https://github.com/Eric-MR/somike/releases
-AppComments=Plays any app into your real microphone.
+AppPublisher=xKleja
+AppPublisherURL={#Repo}
+AppSupportURL={#Repo}/issues
+AppUpdatesURL={#Repo}/releases
+AppCopyright=Copyright (c) 2026 Eric-MR and the Somike contributors
 VersionInfoVersion={#AppVersionNumeric}
 VersionInfoProductTextVersion={#AppVersion}
 VersionInfoDescription=Somike setup
-; The APO is a 64-bit x64 DLL loaded by audiodg.exe: ARM64 Windows runs a
-; native ARM64 audio engine that cannot load it, so only x64 Windows is allowed.
+; ARM64 Windows has an ARM64 audio engine that cannot load the x64 audio effect.
 ArchitecturesAllowed=x64os
 ArchitecturesInstallIn64BitMode=x64os
-; Per-app capture (process loopback) needs build 20348+: Windows 11 or
-; Windows Server 2022 and newer.
-MinVersion=10.0.20348
+; Windows 11. Must match TargetPlatformMinVersion in src/ui/Somike.csproj.
+MinVersion=10.0.22000
 PrivilegesRequired=admin
 DefaultDirName={autopf}\Somike
+UsePreviousAppDir=no
 DisableDirPage=yes
 DisableProgramGroupPage=yes
-; Only our own programs: the APO DLL is handled in [Code], never by closing
-; the Windows audio engine.
-CloseApplications=force
-CloseApplicationsFilter=*.exe
+AllowCancelDuringInstall=no
+; Setup asks Somike to exit (see code.iss) and never closes anything by itself.
+CloseApplications=no
 RestartApplications=no
-OutputDir={#OutputDir}
-OutputBaseFilename=Somike-Setup-{#AppVersion}
-SetupIconFile={#RepoRoot}\src\app\somike.ico
-UninstallDisplayIcon={app}\somike.exe
+WizardStyle=modern dynamic windows11 hidebevels
+ShowLanguageDialog=auto
+WizardImageFile=
+#if FileExists(Assets + "\Somike.png")
+WizardSmallImageFile={#Assets}\Somike.png
+#else
+WizardSmallImageFile=
+#endif
+#if FileExists(Assets + "\Somike.ico")
+SetupIconFile={#Assets}\Somike.ico
+#elif !Defined(DryRun)
+  #error src/ui/Assets/Somike.ico is missing
+#endif
+UninstallDisplayIcon={app}\Somike.exe
 UninstallDisplayName=Somike
-WizardStyle=modern
-Compression=lzma2/max
+Compression=lzma2/ultra64
+LZMAUseSeparateProcess=yes
 SolidCompression=yes
 SetupLogging=yes
+UninstallLogging=yes
 
 [Languages]
 Name: "en"; MessagesFile: "compiler:Default.isl"
 Name: "de"; MessagesFile: "compiler:Languages\German.isl"
 
+[Messages]
+en.ConfirmUninstall=Remove %1?%n%nYour microphones get their original settings back. Windows sound stops for a second, so leave calls and games first.
+de.ConfirmUninstall=%1 entfernen?%n%nDeine Mikrofone bekommen ihre ursprünglichen Einstellungen zurück. Der Ton von Windows setzt kurz aus, verlasse also vorher Anrufe und Spiele.
+en.FinishedLabel=Somike is installed. Open it to set up your microphone and pick an app.
+de.FinishedLabel=Somike ist installiert. Öffne es, um dein Mikrofon einzurichten und eine App zu wählen.
+
 [CustomMessages]
-en.MicGroup=Microphone:
-en.SetupMicTask=Connect Somike to my default microphone now (sound pauses for a second)
-en.InstallingWebView2=Installing the Microsoft Edge WebView2 Runtime...
-en.ConnectingMic=Connecting Somike to your microphone...
-en.RestartingAudio=Restarting Windows Audio so the new version runs...
-en.AppComment=Play any app into your microphone
-de.MicGroup=Mikrofon:
-de.SetupMicTask=Somike jetzt mit meinem Standardmikrofon verbinden (der Ton setzt kurz aus)
-de.InstallingWebView2=Microsoft Edge WebView2 Runtime wird installiert...
-de.ConnectingMic=Somike wird mit deinem Mikrofon verbunden...
-de.RestartingAudio=Windows-Audio wird neu gestartet, damit die neue Version läuft...
-de.AppComment=Jede App in dein Mikrofon spielen
+en.MicGroup=Microphone (Somike also offers this when you open it, and checks for calls and games first):
+en.ConnectMicTask=Set up Somike on my default microphone now. Windows sound stops for a second.
+en.ConnectingMic=Setting up Somike on your microphone...
+en.ConnectFailed=Somike is installed, but it could not be set up on your microphone. Open Somike to try again.
+en.RestartingAudio=Restarting Windows Audio...
+en.ReadyRestart=Windows sound:
+en.ReadyRestartText=Stops for a second, because Windows is using the part of Somike that gets updated. Leave calls and games first.
+en.RestartFailed=Windows Audio could not be restarted. Restart your PC to finish the update.
+en.StillRunning=Somike is still running, maybe for another person who is signed in to this PC. Quit it there (right-click its icon next to the clock), then try again.
+en.FixedFolder=Somike can only be installed in %1.
+en.AppComment=Send one app's sound into your microphone
+en.RestoreFailed=Your microphone settings could not be restored
+en.RestoreFailedText=Restart your PC and uninstall Somike again. If you remove it anyway, your microphone may lose its audio enhancements until you reinstall its driver.
+en.RemoveAnyway=Remove anyway
+en.StopUninstall=Cancel
+en.KeepData=Keep your sounds and settings?
+en.KeepDataText=If you install Somike again, it can use them. They are in:%n%n%1
+en.Keep=Keep
+en.Delete=Delete
+de.MicGroup=Mikrofon (Somike bietet das auch beim Öffnen an und achtet dabei auf Anrufe und Spiele):
+de.ConnectMicTask=Somike jetzt auf meinem Standardmikrofon einrichten. Der Ton von Windows setzt kurz aus.
+de.ConnectingMic=Somike wird auf deinem Mikrofon eingerichtet...
+de.ConnectFailed=Somike ist installiert, konnte aber nicht auf deinem Mikrofon eingerichtet werden. Öffne Somike, um es noch einmal zu versuchen.
+de.RestartingAudio=Windows-Audio wird neu gestartet...
+de.ReadyRestart=Ton von Windows:
+de.ReadyRestartText=Setzt kurz aus, weil Windows den Teil von Somike benutzt, der aktualisiert wird. Verlasse vorher Anrufe und Spiele.
+de.RestartFailed=Windows-Audio konnte nicht neu gestartet werden. Starte deinen PC neu, um das Update abzuschließen.
+de.StillRunning=Somike läuft noch, vielleicht bei einer anderen Person, die an diesem PC angemeldet ist. Beende es dort (Rechtsklick auf das Symbol neben der Uhr) und versuche es dann noch einmal.
+de.FixedFolder=Somike kann nur in %1 installiert werden.
+de.AppComment=Den Ton einer App in dein Mikrofon senden
+de.RestoreFailed=Deine Mikrofoneinstellungen konnten nicht wiederhergestellt werden
+de.RestoreFailedText=Starte deinen PC neu und deinstalliere Somike noch einmal. Wenn du es trotzdem entfernst, fehlen deinem Mikrofon möglicherweise die Audioverbesserungen, bis du seinen Treiber neu installierst.
+de.RemoveAnyway=Trotzdem entfernen
+de.StopUninstall=Abbrechen
+de.KeepData=Deine Sounds und Einstellungen behalten?
+de.KeepDataText=Wenn du Somike wieder installierst, kann es sie weiter benutzen. Sie liegen hier:%n%n%1
+de.Keep=Behalten
+de.Delete=Löschen
 
 [Tasks]
-Name: "setupmic"; Description: "{cm:SetupMicTask}"; GroupDescription: "{cm:MicGroup}"; Check: not ApoRegistered
+; Not named "setupmic" as in 1.0, which was on by default: setup would remember that choice.
+Name: "connectmic"; Description: "{cm:ConnectMicTask}"; GroupDescription: "{cm:MicGroup}"; Flags: unchecked; Check: not ApoRegistered
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "{#PayloadDir}\somike.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#PayloadDir}\somike-apoctl.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#PayloadDir}\somike_apo.dll"; DestDir: "{app}"; Flags: ignoreversion uninsrestartdelete
-Source: "{#PayloadDir}\somike-selftest.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#PayloadDir}\README.md"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#PayloadDir}\CHANGELOG.md"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#PayloadDir}\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
-Source: "{#PayloadDir}\THIRD-PARTY-NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
-#ifdef WebView2Bootstrapper
-Source: "{#WebView2Bootstrapper}"; DestDir: "{tmp}"; DestName: "MicrosoftEdgeWebview2Setup.exe"; Flags: deleteafterinstall; Check: not WebView2Installed
+Source: "{#PayloadDir}\*"; Excludes: "\somike_apo.dll"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
+#if ApoHash != ""
+Source: "{#PayloadDir}\somike_apo.dll"; DestDir: "{app}"; Flags: ignoreversion uninsrestartdelete; Check: ApoNeedsCopy
 #endif
 
 [Icons]
-Name: "{autoprograms}\Somike"; Filename: "{app}\somike.exe"; Comment: "{cm:AppComment}"
-Name: "{autodesktop}\Somike"; Filename: "{app}\somike.exe"; Comment: "{cm:AppComment}"; Tasks: desktopicon
+Name: "{autoprograms}\Somike"; Filename: "{app}\Somike.exe"; Comment: "{cm:AppComment}"
+Name: "{autodesktop}\Somike"; Filename: "{app}\Somike.exe"; Comment: "{cm:AppComment}"; Tasks: desktopicon
 
 [Run]
-#ifdef WebView2Bootstrapper
-Filename: "{tmp}\MicrosoftEdgeWebview2Setup.exe"; Parameters: "/silent /install"; StatusMsg: "{cm:InstallingWebView2}"; Flags: waituntilterminated; Check: not WebView2Installed
-#endif
-Filename: "{app}\somike-apoctl.exe"; Parameters: "install --restart-audio --report ""{app}\setup-mic.log"""; StatusMsg: "{cm:ConnectingMic}"; Flags: runhidden waituntilterminated; Tasks: setupmic
-Filename: "{app}\somike.exe"; Description: "{cm:LaunchProgram,Somike}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Somike.exe"; Description: "{cm:LaunchProgram,Somike}"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
-; Restores every microphone's original effect configuration, unregisters the
-; APO and restarts Windows Audio so the DLL is no longer in use.
-Filename: "{app}\somike-apoctl.exe"; Parameters: "uninstall --all --restart-audio"; RunOnceId: "RemoveSomikeApo"; Flags: runhidden waituntilterminated
+; code.iss restores the microphones. This harmless entry takes the place of the one that 1.0 left in the uninstall
+; log under the same RunOnceId, which would restart Windows Audio a second time.
+Filename: "{app}\somike-apoctl.exe"; Parameters: "status"; RunOnceId: "RemoveSomikeApo"; Flags: runhidden waituntilterminated skipifdoesntexist
 
 [UninstallDelete]
 Type: files; Name: "{app}\somike_apo.dll.old-*"
 Type: files; Name: "{app}\setup-mic.log"
+Type: files; Name: "{autodesktop}\Somike.lnk"
 Type: filesandordirs; Name: "{commonappdata}\Somike"
 
-[Code]
-const
-  ApoClsidKey = 'SOFTWARE\Classes\CLSID\{B5F655D4-FC22-4DDB-9240-494757B5BF74}';
-  WebView2ClientKey = 'SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}';
-  MainWindowClass = 'Somike.MainWindow';
-  WM_CLOSE = $0010;
-
-var
-  ApoDllReplaced: Boolean;
-
-// Somike's APO is registered (by a previous version, the app or somike-apoctl).
-function ApoRegistered: Boolean;
-begin
-  Result := RegKeyExists(HKLM64, ApoClsidKey);
-end;
-
-function WebView2VersionFound(RootKey: Integer): Boolean;
-var
-  Version: String;
-begin
-  Result := RegQueryStringValue(RootKey, WebView2ClientKey, 'pv', Version) and
-            (Version <> '') and (Version <> '0.0.0.0');
-end;
-
-function WebView2Installed: Boolean;
-begin
-  Result := WebView2VersionFound(HKLM32) or WebView2VersionFound(HKCU);
-end;
-
-// Asks a running Somike window to close (it saves its settings) and waits.
-procedure CloseRunningSomike;
-var
-  Tries: Integer;
-  Wnd: HWND;
-begin
-  Wnd := FindWindowByClassName(MainWindowClass);
-  if Wnd = 0 then
-    Exit;
-  Log('Closing the running Somike window');
-  PostMessage(Wnd, WM_CLOSE, 0, 0);
-  Tries := 0;
-  while (FindWindowByClassName(MainWindowClass) <> 0) and (Tries < 50) do
-  begin
-    Sleep(100);
-    Tries := Tries + 1;
-  end;
-  Sleep(500);  // let the process exit and release its files
-end;
-
-function PrepareToInstall(var NeedsRestart: Boolean): String;
-begin
-  CloseRunningSomike;
-  Result := '';
-end;
-
-procedure CurStepChanged(CurStep: TSetupStep);
-var
-  Dll, Parked: String;
-  ResultCode: Integer;
-begin
-  if CurStep = ssInstall then
-  begin
-    Dll := ExpandConstant('{app}\somike_apo.dll');
-    if FileExists(Dll) and not DeleteFile(Dll) then
-    begin
-      // audiodg.exe has the old APO loaded: it cannot be overwritten, but it
-      // can be renamed. Windows Audio is restarted after the copy.
-      Parked := Dll + '.old-' + GetDateTimeString('yyyymmddhhnnss', #0, #0);
-      if RenameFile(Dll, Parked) then
-      begin
-        ApoDllReplaced := True;
-        Log('Moved the in-use APO DLL aside: ' + Parked);
-      end
-      else
-        Log('Could not move the in-use APO DLL aside: ' + Dll);
-    end;
-  end
-  else if CurStep = ssPostInstall then
-  begin
-    if ApoDllReplaced then
-    begin
-      // Loads the new APO and releases the old file.
-      WizardForm.StatusLabel.Caption := CustomMessage('RestartingAudio');
-      if not Exec(ExpandConstant('{app}\somike-apoctl.exe'), 'restart-audio', '', SW_HIDE,
-                  ewWaitUntilTerminated, ResultCode) or (ResultCode <> 0) then
-        Log(Format('Restarting Windows Audio failed (exit code %d); the new APO loads after a reboot', [ResultCode]));
-    end;
-    // A file that is still locked stays until the next update or the uninstall.
-    DelTree(ExpandConstant('{app}\somike_apo.dll.old-*'), False, True, False);
-  end;
-end;
-
-function InitializeUninstall: Boolean;
-begin
-  CloseRunningSomike;
-  Result := True;
-end;
+#include "code.iss"

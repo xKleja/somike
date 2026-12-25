@@ -1,8 +1,6 @@
 #include "app_state.h"
 
-#include <cmath>
-
-#include <nlohmann/json.hpp>
+#include "json_util.h"
 
 namespace somike::app {
 
@@ -24,17 +22,19 @@ const char* ToString(LivePhase phase) {
     return "off";
 }
 
-// Rounds for a stable serialization (identical states serialize identically,
-// so the host can skip unchanged pushes).
-double Round(float value, double step) {
-    if (!std::isfinite(value)) {
-        return 0.0;
+const char* ToString(SetupOutcome outcome) {
+    switch (outcome) {
+        case SetupOutcome::Ok:
+            return "ok";
+        case SetupOutcome::Cancelled:
+            return "cancelled";
+        case SetupOutcome::Refused:
+            return "refused";
+        case SetupOutcome::Failed:
+            break;
     }
-    return std::round(static_cast<double>(value) / step) * step;
+    return "failed";
 }
-
-// Invalid UTF-8 (e.g. odd app names) must not throw.
-std::string Dump(const json& value) { return value.dump(-1, ' ', false, json::error_handler_t::replace); }
 
 }  // namespace
 
@@ -46,11 +46,12 @@ std::string SerializeStateMessage(const UiState& s) {
                            {"iconKey", source.icon_key},
                            {"running", source.running},
                            {"active", source.active},
-                           {"system", source.system}});
+                           {"system", source.system},
+                           {"voiceChat", source.voice_chat}});
     }
     json mics = json::array();
     for (const UiMic& mic : s.mics) {
-        mics.push_back({{"id", mic.id}, {"name", mic.name}, {"isDefault", mic.is_default}});
+        mics.push_back({{"id", mic.id}, {"name", mic.name}, {"isDefault", mic.is_default}, {"installed", mic.installed}});
     }
     const json state = {
         {"view", s.setup_view ? "setup" : "main"},
@@ -62,12 +63,12 @@ std::string SerializeStateMessage(const UiState& s) {
          {{"installed", s.installed},
           {"enhancementsOff", s.enhancements_off},
           {"needsUpdate", s.needs_update},
-          {"micInUse", s.mic_in_use}}},
+          {"micInUse", s.mic_in_use},
+          {"effectPack", s.effect_pack}}},
         {"sources", std::move(sources)},
         {"sourceId", s.source_id},
         {"live", {{"on", s.live_on}, {"phase", ToString(s.live_phase)}, {"message", s.live_message}}},
-        {"level", Round(s.level, 0.01)},
-        {"gain", Round(s.gain, 0.01)},
+        {"gain", Rounded(s.gain, 0.01)},
         {"muteMic", s.mute_mic},
     };
     return Dump({{"type", "state"}, {"state", state}});
@@ -79,6 +80,45 @@ std::string SerializeIconsMessage(const std::map<std::string, std::string>& icon
 
 std::string SerializeToastMessage(std::string_view text, bool error) {
     return Dump({{"type", "toast"}, {"text", std::string(text)}, {"tone", error ? "err" : "info"}});
+}
+
+std::string SerializeLevelMessage(float level) {
+    return Dump({{"type", "level"}, {"value", Rounded(level, 0.01)}});
+}
+
+std::string SerializeAppSettings(const UiAppSettings& s) {
+    return Dump({{"type", "app.settings"},
+                 {"settings",
+                  {{"liveHotkey", HotkeyJson(s.live_hotkey)},
+                   {"liveHotkeyFailed", s.live_hotkey_failed}}}});
+}
+
+std::optional<core::Hotkey> ParseLiveHotkey(std::string_view text) {
+    const json value = json::parse(text, nullptr, /*allow_exceptions=*/false);
+    const auto hotkey = value.find("liveHotkey");
+    return hotkey != value.end() && hotkey->is_object() ? std::optional(HotkeyFrom(*hotkey)) : std::nullopt;
+}
+
+std::string ParseStrategy(std::string_view text) {
+    return GetString(json::parse(text, nullptr, /*allow_exceptions=*/false), "strategy");
+}
+
+std::string SerializePreflight(const SetupPreflight& p) {
+    return Dump({{"type", "setup.preflight"},
+                 {"usingMic", p.using_mic},
+                 {"playing", p.playing},
+                 {"effectPack", p.effect_pack},
+                 {"enhancementsOff", p.enhancements_off},
+                 {"driverEffect", p.driver_effect}});
+}
+
+std::string SerializeSetupResult(SetupAction action, std::string_view mic_id, SetupOutcome outcome,
+                                 std::string_view message) {
+    return Dump({{"type", "setup.result"},
+                 {"action", action == SetupAction::Install ? "install" : "uninstall"},
+                 {"id", std::string(mic_id)},
+                 {"outcome", ToString(outcome)},
+                 {"message", std::string(message)}});
 }
 
 std::string SerializeVoiceState(const dsp::VoiceParams& p, bool monitoring, MicTestState test) {
@@ -98,12 +138,12 @@ std::string SerializeVoiceState(const dsp::VoiceParams& p, bool monitoring, MicT
     }
     return Dump({{"type", "mic.state"},
                  {"settings",
-                  {{"gainDb", Round(p.gain_db, 0.5)},
+                  {{"gainDb", Rounded(p.gain_db, 0.5)},
                    {"highPass", p.high_pass},
                    {"noiseSuppression", p.noise_suppression},
-                   {"suppression", Round(p.suppression, 0.01)},
+                   {"suppression", Rounded(p.suppression, 0.01)},
                    {"gate", p.gate},
-                   {"gateDb", Round(p.gate_threshold_db, 0.5)},
+                   {"gateDb", Rounded(p.gate_threshold_db, 0.5)},
                    {"compressor", p.compressor},
                    {"limiter", p.limiter}}},
                  {"monitor", monitoring},
@@ -115,10 +155,10 @@ std::string SerializeVoiceMeter(const UiVoiceMeter& m) {
                  {"live", m.live},
                  {"effect", m.from_effect},
                  {"effectMissing", m.effect_missing},
-                 {"level", Round(m.level_db, 0.1)},
-                 {"output", Round(m.output_db, 0.1)},
-                 {"reduction", Round(m.reduction_db, 0.1)},
-                 {"speech", Round(m.speech, 0.01)},
+                 {"level", Rounded(m.level_db, 0.1)},
+                 {"output", Rounded(m.output_db, 0.1)},
+                 {"reduction", Rounded(m.reduction_db, 0.1)},
+                 {"speech", Rounded(m.speech, 0.01)},
                  {"gateOpen", m.gate_open},
                  {"suppressing", m.suppressing}});
 }
@@ -166,19 +206,10 @@ std::optional<UiCommand> ParseCommand(std::string_view text) {
     }
     UiCommand command;
     command.cmd = cmd->get<std::string>();
-    if (const auto id = value.find("id"); id != value.end() && id->is_string()) {
-        command.id = id->get<std::string>();
-    }
-    if (const auto v = value.find("value"); v != value.end()) {
-        if (v->is_number()) {
-            const double number = v->get<double>();
-            if (std::isfinite(number)) {
-                command.number = number;
-            }
-        } else if (v->is_boolean()) {
-            command.flag = v->get<bool>();
-        }
-    }
+    command.id = GetString(value, "id");
+    command.number = GetNumber(value, "value");
+    command.flag = GetBool(value, "value");
+    command.hwnd = GetNumber(value, "hwnd");
     return command;
 }
 

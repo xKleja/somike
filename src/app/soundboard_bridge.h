@@ -1,23 +1,5 @@
-// Connects the soundboard to the main window: "sb.*" UI commands, global
-// hotkeys, the file picker, dropped files and state pushes to the HTML UI
-// (src/app/ui/soundboard.js).
-//
-// Native -> UI (WebView2 PostWebMessageAsJson):
-//   {"type":"sb.library","library":{"ready":true,"settings":{...},"sounds":[...]}}   when it changes
-//   {"type":"sb.playing","playing":[{"id":"...","pos":1200,"len":2571}],"loading":["..."]}
-//   {"type":"sb.results","query":"air horn","page":1,"pageCount":10,"total":188,"error":"",
-//    "warning":"","items":[{"id","title","creator","license","source","url","durationMs","state"}]}
-//   {"type":"sb.online","id":"<catalog id>","state":"idle|loading|previewing|adding|added|failed"}
-// UI -> native (chrome.webview.postMessage):
-//   {"cmd":"sb.play","id"}  {"cmd":"sb.stop","id"}  {"cmd":"sb.stopAll"}  {"cmd":"sb.test","id"}
-//   {"cmd":"sb.import"}  {"cmd":"sb.drop"} (+ dropped files)  {"cmd":"sb.openFolder"}
-//   {"cmd":"sb.rename","id","value":"name"}  {"cmd":"sb.look","id","emoji","color"}
-//   {"cmd":"sb.volume","id","value":1.0}  {"cmd":"sb.remove","id"}  {"cmd":"sb.move","id","index":0}
-//   {"cmd":"sb.hotkey","id","vk","mods","label"} (id "" = the stop-all key; vk 0 clears)
-//   {"cmd":"sb.capture","value":true}   while the UI records a hotkey
-//   {"cmd":"sb.settings","micVolume"?,"monitor"?,"monitorVolume"?}
-//   {"cmd":"sb.search","query","page"}  {"cmd":"sb.preview","id"}  {"cmd":"sb.add","id"}
-//   {"cmd":"sb.openLink","url"}
+// Connects the soundboard to the engine's messages: "sb.*" commands, global
+// hotkeys and state pushes (docs/engine-contract.md).
 #pragma once
 
 #include <windows.h>
@@ -38,8 +20,6 @@ class AppController;
 
 class SoundboardBridge final : public SoundboardListener {
 public:
-    static constexpr UINT kWakeMessage = WM_APP + 7;
-
     SoundboardBridge(AppController& controller, std::function<void(const std::string&)> post_json);
     ~SoundboardBridge();
     SoundboardBridge(const SoundboardBridge&) = delete;
@@ -48,7 +28,11 @@ public:
     void Attach(HWND hwnd);
     void Detach();
     void OnUiReady();
-    void HandleCommand(const std::string& cmd, const std::string& json, const std::vector<std::wstring>& files);
+    void HandleCommand(const std::string& cmd, const std::string& json);
+    // The UI records a new hotkey: the current ones must not fire meanwhile.
+    void SetCapturing(bool capturing);
+    // Something else changed what RegisterHotKey may answer: try again.
+    void RetryHotkeys();
     // WM_HOTKEY; returns false for ids that are not the soundboard's.
     bool HandleHotkey(WPARAM id);
     void OnWake();
@@ -64,7 +48,6 @@ private:
     void UnregisterHotkeys();
     void PushLibrary(bool force);
     void PushPlaying(bool force);
-    void ShowImportDialog();
     void Post(const std::string& json);
 
     AppController& controller_;

@@ -2,6 +2,7 @@
 
 #include <tlhelp32.h>
 
+#include <algorithm>
 #include <cwchar>
 #include <iterator>
 #include <string_view>
@@ -79,6 +80,19 @@ std::wstring ProcessImagePath(DWORD pid) {
         return {};
     }
     return std::wstring(path, size);
+}
+
+bool IsVoiceChatApp(std::wstring_view executable) noexcept {
+    static constexpr std::wstring_view kApps[] = {
+        L"discord.exe",       L"discordptb.exe",   L"discordcanary.exe",      L"vesktop.exe",
+        L"teams.exe",         L"ms-teams.exe",     L"zoom.exe",               L"slack.exe",
+        L"skype.exe",         L"webex.exe",        L"ciscocollabhost.exe",    L"whatsapp.exe",
+        L"whatsapp.root.exe", L"telegram.exe",     L"signal.exe",             L"viber.exe",
+        L"messenger.exe",     L"element.exe",      L"guilded.exe",            L"mumble.exe",
+        L"teamspeak.exe",     L"ts3client_win64.exe",
+    };
+    return std::any_of(std::begin(kApps), std::end(kApps),
+                       [&](std::wstring_view app) { return text::EqualsIgnoreCase(app, executable); });
 }
 
 std::wstring StripExeExtension(const std::wstring& executable) {

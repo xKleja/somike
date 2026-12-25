@@ -5,7 +5,7 @@
 #include <cmath>
 #include <set>
 
-#include <nlohmann/json.hpp>
+#include "json_util.h"
 
 namespace somike::app {
 
@@ -16,7 +16,6 @@ namespace {
 constexpr int kVersion = 1;
 constexpr std::size_t kMaxFileNameBytes = 200;
 constexpr std::size_t kMaxEmojiBytes = 32;
-constexpr std::size_t kMaxLabelChars = 40;
 constexpr std::size_t kMaxCreditChars = 200;
 constexpr std::size_t kMaxUrlBytes = 2048;
 
@@ -36,11 +35,6 @@ float CleanVolume(const json& value, float fallback) {
     return static_cast<float>(std::clamp(v, 0.0, 2.0));
 }
 
-std::string GetString(const json& object, const char* key) {
-    const auto it = object.find(key);
-    return it != object.end() && it->is_string() ? it->get<std::string>() : std::string{};
-}
-
 std::uint32_t GetUint(const json& object, const char* key, std::uint32_t max) {
     const auto it = object.find(key);
     if (it == object.end() || !it->is_number_unsigned()) {
@@ -50,24 +44,9 @@ std::uint32_t GetUint(const json& object, const char* key, std::uint32_t max) {
     return value > max ? 0 : static_cast<std::uint32_t>(value);
 }
 
-json HotkeyJson(const Hotkey& hotkey) {
-    return {{"vk", hotkey.vk}, {"mods", hotkey.mods}, {"label", hotkey.label}};
-}
-
 Hotkey ParseHotkey(const json& value) {
-    Hotkey hotkey;
-    if (!value.is_object()) {
-        return hotkey;
-    }
-    const std::uint32_t vk = GetUint(value, "vk", 0xFE);
-    const std::uint32_t mods = GetUint(value, "mods", 0xF);
-    if (vk == 0 || !IsAllowedHotkey(vk, mods)) {
-        return hotkey;
-    }
-    hotkey.vk = vk;
-    hotkey.mods = mods;
-    hotkey.label = CleanText(GetString(value, "label"), kMaxLabelChars);
-    return hotkey;
+    Hotkey hotkey = HotkeyFrom(value);
+    return core::IsAllowedHotkey(hotkey.vk, hotkey.mods) ? hotkey : Hotkey{};
 }
 
 bool IsHttpsUrl(std::string_view url) {
@@ -87,32 +66,6 @@ std::size_t SequenceLength(unsigned char lead) {
 }
 
 }  // namespace
-
-bool IsAllowedHotkey(std::uint32_t vk, std::uint32_t mods) noexcept {
-    if (vk == 0 || vk > 0xFE || (mods & ~0xFu) != 0) {
-        return false;
-    }
-    // Modifier keys on their own (Shift, Ctrl, Alt, Win, Apps, left/right variants).
-    if ((vk >= 0x10 && vk <= 0x12) || vk == 0x5B || vk == 0x5C || vk == 0x5D || (vk >= 0xA0 && vk <= 0xA5)) {
-        return false;
-    }
-    // Mouse buttons.
-    if (vk <= 0x06) {
-        return false;
-    }
-    if (vk == 'M' && mods == (kModControl | kModAlt)) {
-        return false;  // Somike's own "go live" shortcut
-    }
-    if (mods != 0 && mods != kModShift) {
-        return true;
-    }
-    // Plain (or Shift+) keys must not get in the way of typing.
-    const bool function_key = vk >= 0x70 && vk <= 0x87;            // F1..F24
-    const bool numpad = vk >= 0x60 && vk <= 0x6F;                   // Num 0..9, * + , - . /
-    const bool media = vk >= 0xAD && vk <= 0xB7;                    // volume, media, app keys
-    const bool special = vk == 0x13 || vk == 0x91;                  // Pause, Scroll Lock
-    return function_key || numpad || media || special;
-}
 
 bool IsSafeFileName(std::string_view name) noexcept {
     if (name.empty() || name.size() > kMaxFileNameBytes || name == "." || name == "..") {

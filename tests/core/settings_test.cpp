@@ -67,6 +67,20 @@ TEST(Settings, OlderFilesKeepTheVoiceDefaults) {
     EXPECT_EQ(settings.voice, dsp::VoiceParams{});
 }
 
+TEST(Settings, LiveHotkeyRoundTripsAndDefaultsToCtrlAltM) {
+    EXPECT_EQ(ParseSettings("").live_hotkey, (Hotkey{'M', kModControl | kModAlt, "Ctrl+Alt+M"}));
+
+    Settings settings;
+    settings.live_hotkey = {0xBC, kModControl, "Ctrl+,"};  // a comma in the label
+    EXPECT_EQ(ParseSettings(SerializeSettings(settings)).live_hotkey, settings.live_hotkey);
+    settings.live_hotkey = {};
+    EXPECT_TRUE(ParseSettings(SerializeSettings(settings)).live_hotkey.empty());
+
+    for (const char* invalid : {"live_hotkey=65,0,A", "live_hotkey=x,3,M", "live_hotkey=77", "live_hotkey=999,3,?"}) {
+        EXPECT_EQ(ParseSettings(invalid).live_hotkey, Settings{}.live_hotkey) << invalid;
+    }
+}
+
 TEST(Settings, VoiceValuesAreClamped) {
     const Settings settings =
         ParseSettings("voice_gain_db=99\nvoice_suppression=-3\nvoice_gate_threshold_db=-500\nvoice_gate=perhaps\n");

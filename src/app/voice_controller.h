@@ -1,14 +1,14 @@
-// The app side of the "My mic" tab:
+// The app side of the microphone page:
 //
 //   * publishes the user's voice settings to the audio effect (APO) through
 //     the shared ring file; the effect applies them in every app, also while
 //     Somike is closed;
-//   * while the tab is visible, keeps the selected microphone open, so the
+//   * while the page is visible, keeps the selected microphone open, so the
 //     effect runs and reports live levels even if no other app records;
 //   * "hear myself": plays that microphone, as others receive it, on the
 //     default output device.
 //
-// Lives on the UI thread; the capture and render callbacks run on their own
+// Lives on the engine thread; the capture and render callbacks run on their own
 // audio threads and share only atomics and a lock-free FIFO with it.
 #pragma once
 
@@ -63,7 +63,7 @@ public:
     // selected microphone while it is shown.
     void Tick(std::uint64_t now_ms, const dsp::VoiceParams& params, const std::wstring& mic_id);
 
-    // The tab is on screen: opens/closes the microphone.
+    // The page is on screen: opens/closes the microphone.
     void SetMeterVisible(bool visible, const std::wstring& mic_id);
     [[nodiscard]] bool meter_visible() const noexcept { return visible_; }
 

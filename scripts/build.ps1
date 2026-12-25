@@ -10,13 +10,16 @@
     ./scripts/build.ps1                    # debug build + tests
     ./scripts/build.ps1 -Preset release    # release build + tests
     ./scripts/build.ps1 -NoTests -Clean
+    ./scripts/build.ps1 -Preset ci -Jobs 4
 #>
 [CmdletBinding()]
 param(
     [ValidateSet('debug', 'release', 'ci')]
     [string] $Preset = 'debug',
     [switch] $NoTests,
-    [switch] $Clean
+    [switch] $Clean,
+    # Parallel compile and test jobs; 0 leaves it to CMake (CMAKE_BUILD_PARALLEL_LEVEL, else all processors).
+    [ValidateRange(0, 256)][int] $Jobs = 0
 )
 
 $ErrorActionPreference = 'Stop'
@@ -58,9 +61,14 @@ function Import-MsvcEnvironment {
             [Environment]::SetEnvironmentVariable($Matches[1], $Matches[2], 'Process')
         }
     }
+    # Visual Studio brings its own Ninja; use it when none is on PATH.
+    $ninja = Join-Path $vs "Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja"
+    if (-not (Get-Command ninja.exe -ErrorAction SilentlyContinue) -and (Test-Path $ninja)) { $env:Path = "$ninja;$env:Path" }
 }
 
 Import-MsvcEnvironment
+
+$parallel = @(if ($Jobs) { "--parallel", "$Jobs" })
 
 Push-Location $root
 try {
@@ -68,9 +76,9 @@ try {
         Remove-Item -Recurse -Force "build/$Preset"
     }
     Invoke-Native 'CMake configure' { cmake --preset $Preset }
-    Invoke-Native 'Build' { cmake --build --preset $Preset }
+    Invoke-Native 'Build' { cmake --build --preset $Preset @parallel }
     if (-not $NoTests) {
-        Invoke-Native 'Tests' { ctest --preset $Preset }
+        Invoke-Native 'Tests' { ctest --preset $Preset @parallel }
     }
     Write-Host "Binaries: $root\build\$Preset\bin" -ForegroundColor Green
 }

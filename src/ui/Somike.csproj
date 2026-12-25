@@ -1,0 +1,69 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.22000.0</TargetPlatformMinVersion>
+    <RootNamespace>Somike</RootNamespace>
+    <AssemblyName>Somike</AssemblyName>
+    <Version Condition="'$(Version)' == ''">2.0.0</Version>
+    <Company>xKleja</Company>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <UseWinUI>true</UseWinUI>
+    <WindowsPackageType>None</WindowsPackageType>
+    <!-- Without it, dotnet publish leaves out Somike.pri and the compiled XAML. With it, dotnet build -o indexes them
+         under wrong names, and the app closes at once. -->
+    <EnableMsixTooling Condition="'$(_IsPublishing)' == 'true'">true</EnableMsixTooling>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon Condition="Exists('Assets\Somike.ico')">Assets\Somike.ico</ApplicationIcon>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <SatelliteResourceLanguages>en-US</SatelliteResourceLanguages>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <TreatWarningsAsErrors Condition="'$(CI)' == 'true'">true</TreatWarningsAsErrors>
+    <!-- Published builds: unused .NET and Windows projection code is trimmed and the rest precompiled, which halves
+         the size and keeps the start fast. TrimMode partial leaves Somike.dll and the toolkits complete, so the
+         reflection-based JSON of the engine messages keeps working; that is what the two switched-off warnings are
+         about. Trimming also turns built-in COM off: use LibraryImport/GeneratedComInterface, not ComImport. -->
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <NoWarn>$(NoWarn);IL2026;IL2104</NoWarn>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <EngineDir Condition="'$(EngineDir)' == ''">$(MSBuildThisFileDirectory)..\..\build\ci\bin\</EngineDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- WinUI and what it needs (Foundation, InteractiveExperiences). The Microsoft.WindowsAppSDK package would
+         add AI, search and widget files that Somike does not use. -->
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.2" GeneratePathProperty="true" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="CommunityToolkit.WinUI.Controls.SettingsControls" Version="8.3.261208" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="Assets\**" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Engine files sit next to Somike.exe; without them the app only runs with demo data. -->
+    <None Include="$(EngineDir)somike_engine.dll;$(EngineDir)somike-apoctl.exe;$(EngineDir)somike_apo.dll"
+          Condition="Exists('$(EngineDir)somike_engine.dll')" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <!-- Files of the Windows App SDK that Somike never loads: the message files for the 86 languages other than
+       English (the interface is English) and the web view control. -->
+  <Target Name="AdjustPublishedFiles" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
+                             Condition="'%(Extension)' == '.mui' and !$([System.String]::Copy('%(RelativePath)').StartsWith('en-us', StringComparison.OrdinalIgnoreCase))" />
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="$([System.String]::Copy('%(Filename)').Contains('WebView2'))" />
+      <!-- The licence texts that THIRD-PARTY-NOTICES.md points to. -->
+      <ResolvedFileToPublish Include="%(ResolvedRuntimePack.PackageDirectory)\LICENSE.TXT" Condition="'%(ResolvedRuntimePack.FrameworkName)' == 'Microsoft.NETCore.App'"
+                             RelativePath="licenses\dotnet-license.txt" />
+      <ResolvedFileToPublish Include="%(ResolvedRuntimePack.PackageDirectory)\THIRD-PARTY-NOTICES.TXT" Condition="'%(ResolvedRuntimePack.FrameworkName)' == 'Microsoft.NETCore.App'"
+                             RelativePath="licenses\dotnet-notices.txt" />
+      <ResolvedFileToPublish Include="$(PkgMicrosoft_WindowsAppSDK_WinUI)\license.txt" RelativePath="licenses\windows-app-sdk-license.txt" />
+      <ResolvedFileToPublish Include="$(PkgMicrosoft_WindowsAppSDK_WinUI)\NOTICE.txt" RelativePath="licenses\windows-app-sdk-notices.txt" />
+    </ItemGroup>
+  </Target>
+</Project>

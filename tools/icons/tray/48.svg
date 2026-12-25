@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" stroke="#000" stroke-width="3" stroke-linecap="round">
+  <title>Somike tray icon, 48 px</title>
+  <g id="holder"><path d="M1.5 19.5V25.5A12 12 0 0 0 25.5 25.5V19.5M13.5 39V43.5"/></g>
+  <g id="capsule"><rect x="7.5" y="4.5" width="12" height="24" rx="6"/></g>
+  <g id="bars" stroke-width="3"><path d="M34.5 16.5V31.5M40.5 10.5V37.5M46.5 16.5V31.5"/></g>
+  <g id="core" fill="#000" stroke="none" display="none"><rect x="9" y="3" width="9" height="27" rx="4.5"/></g>
+  <g id="solid" fill="#000" stroke="none" display="none"><rect x="6" y="3" width="15" height="27" rx="7.5"/></g>
+  <g id="dots" stroke-width="3" display="none"><path d="M34.5 22.5V25.5M40.5 22.5V25.5M46.5 22.5V25.5"/></g>
+  <g id="mark" display="none"><path d="M40.5 10.5V28.5M40.5 37.5V37.501"/></g>
+</svg>

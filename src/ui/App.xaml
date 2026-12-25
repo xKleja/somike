@@ -1,0 +1,12 @@
+<Application x:Class="Somike.App" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls"/>
+      </ResourceDictionary.MergedDictionaries>
+      <!-- One column for every page: Windows Settings metrics. -->
+      <x:Double x:Key="PageMaxWidth">1000</x:Double>
+      <Thickness x:Key="PagePadding">36,24,36,36</Thickness>
+    </ResourceDictionary>
+  </Application.Resources>
+</Application>
