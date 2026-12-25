@@ -8,11 +8,15 @@ const
   RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
   RunApprovedKey = 'Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run';
   WM_CLOSE = $0010;
+  // Exit codes of somike-apoctl. 5: done, 6: not done; both times the PC has to be restarted.
+  ExitRestartPc = 5;
+  ExitFailedRestartPc = 6;
 
 var
   ApoReplacedInUse: Boolean;
   UpdatesVersion1: Boolean;
   DeleteUserData: Boolean;
+  RestartAfterUninstall: Boolean;
 
 // ------------------------------------------------------------------ helpers
 
@@ -243,10 +247,12 @@ begin
     if WizardIsTaskSelected('connectmic') then
     begin
       WizardForm.StatusLabel.Caption := CustomMessage('ConnectingMic');
+      // Whatever the answer, the microphone works: somike-apoctl tries it and goes back if it does not open.
       ResultCode := ApoCtl('install --restart-audio');
-      // 5: done, but Windows Audio keeps running without it until the next start of the PC.
-      if ResultCode = 5 then
+      if ResultCode = ExitRestartPc then
         SuppressibleMsgBox(CustomMessage('RestartToFinish'), mbInformation, MB_OK, IDOK)
+      else if ResultCode = ExitFailedRestartPc then
+        SuppressibleMsgBox(CustomMessage('ConnectFailedRestart'), mbInformation, MB_OK, IDOK)
       else if ResultCode <> 0 then
         SuppressibleMsgBox(CustomMessage('ConnectFailed'), mbInformation, MB_OK, IDOK);
     end;
@@ -325,17 +331,26 @@ end;
 // (silent uninstall) a failure stops the uninstall: the tool that can repair it must not be deleted.
 procedure RestoreMicrophones;
 var
-  Params: String;
+  ResultCode: Integer;
 begin
-  Params := 'uninstall --all';
-  if ApoRegistered then
-    Params := Params + ' --restart-audio';
-  if ApoCtl(Params) = 0 then
-    Exit;
-  if UninstallSilent or (SuppressibleTaskDialogMsgBox(CustomMessage('RestoreFailed'),
-       CustomMessage('RestoreFailedText'), mbError,
-       MB_YESNO or MB_DEFBUTTON2, [CustomMessage('RemoveAnyway'), CustomMessage('StopUninstall')], 0, IDNO) <> IDYES) then
-    Abort;
+  ResultCode := ApoCtl('uninstall --all --restart-audio');
+  if (ResultCode <> 0) and (ResultCode <> ExitRestartPc) then
+  begin
+    if UninstallSilent or (SuppressibleTaskDialogMsgBox(CustomMessage('RestoreFailed'),
+         CustomMessage('RestoreFailedText'), mbError,
+         MB_YESNO or MB_DEFBUTTON2, [CustomMessage('RemoveAnyway'), CustomMessage('StopUninstall')], 0, IDNO) <> IDYES) then
+      Abort;
+    // Only writes the settings; Windows uses them after the restart.
+    ApoCtl('uninstall --all --force');
+    ResultCode := ExitRestartPc;
+  end;
+  RestartAfterUninstall := ResultCode = ExitRestartPc;
+end;
+
+// Called by Inno Setup at the end: true asks the user to restart the PC.
+function UninstallNeedRestart: Boolean;
+begin
+  Result := RestartAfterUninstall;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

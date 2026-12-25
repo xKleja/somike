@@ -2,7 +2,9 @@
 # app) and system changes (elevated, used by somike-apoctl).
 add_library(somike_installer STATIC
     src/apo_registration.cpp
-    src/audio_service.cpp
+    src/audio_change.cpp
+    src/audio_pause.cpp
+    src/change_text.cpp
     src/endpoint_backup.cpp
     src/endpoint_id.cpp
     src/endpoint_install.cpp
@@ -10,6 +12,7 @@ add_library(somike_installer STATIC
     src/install_plan.cpp
     src/ring_access.cpp
     src/ring_file.cpp
+    src/service_control.cpp
 )
 add_library(somike::installer ALIAS somike_installer)
 
