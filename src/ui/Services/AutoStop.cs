@@ -5,7 +5,7 @@ using Somike.Engine;
 
 namespace Somike.Services;
 
-/// <summary>Turns the app audio off after AppPreferences.AutoStopMinutes, counted from the moment it was turned on.</summary>
+/// <summary>Stops sending after AppPreferences.AutoStopMinutes, counted from the moment it was turned on.</summary>
 public sealed class AutoStop : IDisposable
 {
     private readonly EngineClient engine;
@@ -59,6 +59,6 @@ public sealed class AutoStop : IDisposable
         if (!engine.State.Live.On) return;
         engine.Send("setLive", new { value = false });
         var minutes = preferences.AutoStopMinutes;
-        if (!App.Current.IsUiVisible) Notifications.Show("App sound is off", $"Somike turned it off after {minutes} {(minutes == 1 ? "minute" : "minutes")}.");
+        if (!App.Current.IsUiVisible) Notifications.Show("Sending stopped", $"Somike stopped after {minutes} {(minutes == 1 ? "minute" : "minutes")}, as set in Settings.");
     }
 }

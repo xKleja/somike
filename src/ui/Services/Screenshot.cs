@@ -36,7 +36,6 @@ internal static class Screenshot
         for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
         {
             var child = VisualTreeHelper.GetChild(parent, i);
-            if (child is FontIcon) continue;
             if (child is TextBlock { IsTextScaleFactorEnabled: true } text)
             {
                 var size = text.FontSize;

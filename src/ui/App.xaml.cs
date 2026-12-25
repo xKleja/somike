@@ -119,7 +119,7 @@ public partial class App : Application
         UpdateVisibility();
         if (Preferences.TrayHintShown) return;
         Preferences.TrayHintShown = true;
-        Notifications.Show("Somike is still running", "You find it next to the clock. Right-click its icon to quit.");
+        Notifications.Show("Somike is still running", "Its icon is next to the clock. Right-click the icon to quit.");
     }
 
     /// <summary>The engine sends levels only while someone can see them.</summary>
@@ -189,7 +189,7 @@ public partial class App : Application
     {
         await Task.Delay(1000);
         var found = tray!.Icon.TryGetRect(out var r);
-        File.WriteAllText(file, $"added={tray.Icon.IsAdded} rect={found} {r.Left},{r.Top} {r.Width}x{r.Height} iconSize={TrayImage.Size} color={TrayImage.Color:X6}");
+        File.WriteAllText(file, $"added={tray.Icon.IsAdded} rect={found} {r.Left},{r.Top} {r.Width}x{r.Height} iconSize={TrayImage.Size} color={TrayImage.Color:X6} {Status.Of(Engine.State)}");
         Quit();
     }
 

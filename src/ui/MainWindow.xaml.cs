@@ -23,6 +23,8 @@ public sealed partial class MainWindow : Window
 {
     private const int DefaultWidth = 1000, DefaultHeight = 720, MinimumSide = 500;
     private readonly DispatcherQueueTimer messageTimer;
+    // Kept: it raises the event only while it lives.
+    private readonly Windows.UI.ViewManagement.UISettings windows = new();
     private bool settingsWanted, selecting, placed;
     private double scale;
 
@@ -42,6 +44,8 @@ public sealed partial class MainWindow : Window
         app.Preferences.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(AppPreferences.Theme)) ApplyTheme(app.Preferences.ElementTheme); };
         app.UpdateAvailableChanged += ShowUpdateDot;
         ApplyTheme(app.Options.Theme switch { "light" => ElementTheme.Light, "dark" => ElementTheme.Dark, _ => app.Preferences.ElementTheme });
+        ScaleNavigation(app.Options.TextScale > 100 ? app.Options.TextScale / 100.0 : windows.TextScaleFactor);
+        windows.TextScaleFactorChanged += (s, _) => DispatcherQueue.TryEnqueue(() => ScaleNavigation(s.TextScaleFactor));
         AppWindow.Closing += (_, e) => { e.Cancel = true; app.OnWindowClosing(); };
         AppWindow.Changed += (_, e) => { if (e.DidVisibilityChange || e.DidPresenterChange || e.DidSizeChange) app.UpdateVisibility(); };
         Root.Loaded += (_, _) => { OnScale(); Root.XamlRoot.Changed += (_, _) => OnScale(); };
@@ -136,6 +140,20 @@ public sealed partial class MainWindow : Window
     {
         Root.RequestedTheme = theme;
         AppWindow.TitleBar.PreferredTheme = theme switch { ElementTheme.Light => TitleBarTheme.Light, ElementTheme.Dark => TitleBarTheme.Dark, _ => TitleBarTheme.UseDefaultAppMode };
+    }
+
+    /// <summary>
+    /// NavigationView enlarges only its text with the Windows text size. Rows and icons follow here, icons up to
+    /// what the narrow pane has room for.
+    /// </summary>
+    private void ScaleNavigation(double text)
+    {
+        Nav.Resources["NavigationViewItemOnLeftMinHeight"] = 36 + 16 * (text - 1);
+        Nav.Resources["NavigationViewItemOnLeftIconBoxHeight"] = Math.Min(24, 16 + 8 * (text - 1));
+        if (!Nav.IsLoaded) return;
+        // Theme resources are read again only when the theme changes.
+        Nav.RequestedTheme = Nav.ActualTheme == ElementTheme.Dark ? ElementTheme.Light : ElementTheme.Dark;
+        Nav.RequestedTheme = ElementTheme.Default;
     }
 
     // Navigation

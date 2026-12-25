@@ -131,20 +131,16 @@ public sealed partial class FlyoutWindow : Window
     {
         filling = true;
         var state = engine.State;
-        var status = Status.Of(state);
         var ready = state.Injector.Installed;
         if (!App.Current.Options.IsUnattended) Root.RequestedTheme = App.Current.Preferences.ElementTheme;
         ControlsPanel.Visibility = ready ? Visibility.Visible : Visibility.Collapsed;
         SetupPanel.Visibility = ready ? Visibility.Collapsed : Visibility.Visible;
-        SetupText.Text = state.Setup.Busy ? "Connecting to your microphone." : "Somike is not connected to your microphone yet.";
+        SetupText.Text = state.Setup.Busy ? "Setting up your microphone." : "Somike is not set up on this microphone yet.";
         SetupButton.IsEnabled = !state.Setup.Busy;
-        HeadlineText.Text = status.Headline;
-        MicText.Text = Status.MicName(state);
+        TitleText.Text = StatusText.Title(state);
+        DetailText.Text = StatusText.Detail(state);
         LiveSwitch.IsOn = state.Live.On;
-        var live = state.Live.Phase == "live";
-        // Invisible, not collapsed: the flyout keeps its height when the sound starts.
-        LevelBar.Opacity = live ? 1 : 0;
-        if (!live) LevelBar.Value = 0;
+        if (state.Live.Phase != "live") LevelBar.Clear();
         ReplaceSwitch.IsOn = state.MuteMic;
         // While the slider moves, the answers of the engine are a few steps behind.
         if (DateTimeOffset.Now - volumeChangedAt > TimeSpan.FromMilliseconds(500)) VolumeSlider.Value = Math.Round(state.Gain * 100);

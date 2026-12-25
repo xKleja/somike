@@ -4,18 +4,19 @@
   <Grid x:Name="Root" VerticalAlignment="Top" RowDefinitions="Auto,Auto" SizeChanged="OnContentSizeChanged">
     <Grid.KeyboardAccelerators><KeyboardAccelerator Key="Escape" Invoked="OnEscape"/></Grid.KeyboardAccelerators>
 
-    <!-- The switches carry 12 px of empty space for a label at their right; the negative margin brings them to the edge. -->
-    <StackPanel x:Name="ControlsPanel" Padding="16,12,16,16" Spacing="8">
-      <controls:NowPlayingCard x:Name="NowPlaying" Margin="0,4,0,4"/>
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+    <!-- One left and right edge, 12 between rows. The switches carry 12 px of empty space for a label at their right;
+         the negative margin brings them to the edge. -->
+    <StackPanel x:Name="ControlsPanel" Padding="16" Spacing="12">
+      <controls:NowPlayingCard x:Name="NowPlaying"/>
+      <!-- Room for three lines in all: the flyout keeps its height when the sentence changes. -->
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" MinHeight="52">
         <StackPanel VerticalAlignment="Center">
-          <TextBlock x:Name="HeadlineText" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis"/>
-          <TextBlock x:Name="MicText" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+          <TextBlock x:Name="TitleText" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
+          <TextBlock x:Name="DetailText" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
         </StackPanel>
-        <ToggleSwitch x:Name="LiveSwitch" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Margin="0,0,-12,0" VerticalAlignment="Center" Toggled="OnLiveToggled" AutomationProperties.Name="Play into my mic"/>
+        <ToggleSwitch x:Name="LiveSwitch" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Margin="0,0,-12,0" VerticalAlignment="Center" Toggled="OnLiveToggled" AutomationProperties.Name="Send sound to your microphone"/>
       </Grid>
-      <ProgressBar x:Name="LevelBar" Maximum="1" AutomationProperties.AccessibilityView="Raw"/>
-      <ComboBox x:Name="AppPicker" HorizontalAlignment="Stretch" Margin="0,4,0,0" SelectionChanged="OnAppPicked" AutomationProperties.Name="App" PlaceholderText="Choose an app">
+      <ComboBox x:Name="AppPicker" HorizontalAlignment="Stretch" SelectionChanged="OnAppPicked" AutomationProperties.Name="App" PlaceholderText="Choose an app">
         <ComboBox.ItemTemplate>
           <DataTemplate x:DataType="local:FlyoutApp">
             <Grid ColumnDefinitions="16,*" ColumnSpacing="12">
@@ -26,10 +27,12 @@
           </DataTemplate>
         </ComboBox.ItemTemplate>
       </ComboBox>
-      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+      <!-- The level sits under the volume it belongs to, on the same scale column. -->
+      <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="12">
         <FontIcon Glyph="&#xE767;" FontSize="16" VerticalAlignment="Center"/>
-        <Slider x:Name="VolumeSlider" Grid.Column="1" Maximum="200" StepFrequency="1" SmallChange="2" LargeChange="10" VerticalAlignment="Center" ValueChanged="OnVolumeChanged" AutomationProperties.Name="Volume of the app in your mic"/>
-        <TextBlock x:Name="VolumeText" Grid.Column="2" MinWidth="44" TextAlignment="Right" VerticalAlignment="Center"/>
+        <Slider x:Name="VolumeSlider" Grid.Column="1" Maximum="200" StepFrequency="1" SmallChange="5" LargeChange="25" VerticalAlignment="Center" ValueChanged="OnVolumeChanged" AutomationProperties.Name="Volume of the app"/>
+        <TextBlock x:Name="VolumeText" Grid.Column="2" MinWidth="40" TextAlignment="Right" VerticalAlignment="Center"/>
+        <controls:LevelMeter x:Name="LevelBar" Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="1"/>
       </Grid>
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
         <TextBlock Text="Replace my voice" VerticalAlignment="Center" TextWrapping="Wrap"/>
@@ -42,7 +45,7 @@
       <Button x:Name="SetupButton" Content="Set up" Style="{StaticResource AccentButtonStyle}" Click="OnOpenWindow"/>
     </StackPanel>
 
-    <Grid Grid.Row="1" Padding="5,4,8,4" ColumnDefinitions="*,Auto" Background="{ThemeResource LayerOnAcrylicFillColorDefaultBrush}" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,0">
+    <Grid Grid.Row="1" Padding="4,4,7,4" ColumnDefinitions="*,Auto" Background="{ThemeResource LayerOnAcrylicFillColorDefaultBrush}" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,0">
       <Button Content="Open Somike" Style="{StaticResource SubtleButtonStyle}" Click="OnOpenWindow"/>
       <Button Grid.Column="1" Style="{StaticResource SubtleButtonStyle}" Padding="8" Click="OnOpenSettings" AutomationProperties.Name="Settings" ToolTipService.ToolTip="Settings"><FontIcon Glyph="&#xE713;" FontSize="16"/></Button>
     </Grid>

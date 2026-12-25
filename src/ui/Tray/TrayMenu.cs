@@ -21,7 +21,7 @@ internal static class TrayMenu
             Separator();
             if (state.Injector.Installed)
             {
-                Add(Toggle, state.Live.On ? "Stop playing into my mic" : "Play into my mic");
+                Add(Toggle, state.Live.On ? "Stop sending" : "Start sending");
                 var list = Native.CreatePopupMenu();
                 for (var i = 0; i < apps.Count; i++)
                     Native.AppendMenu(list, Native.MFT_RADIOCHECK | (apps[i].Id == state.SourceId ? Native.MF_CHECKED : 0), FirstApp + i, apps[i].Name.Replace("&", "&&", StringComparison.Ordinal));

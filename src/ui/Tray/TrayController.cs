@@ -12,11 +12,12 @@ internal sealed class TrayController : IDisposable
     private readonly uint taskbarCreated = Native.RegisterWindowMessage("TaskbarCreated");
     private readonly SingleInstance host;
     private readonly EngineClient engine;
-    private readonly DispatcherQueueTimer retry;
+    private readonly DispatcherQueueTimer retry, click;
     private readonly TrayIcon icon;
     private FlyoutWindow? flyout;
     private bool ignoreSelect;
     private int attempts;
+    private (int X, int Y) pointer;
 
     public TrayController(SingleInstance host, EngineClient engine, DispatcherQueue dispatcher)
     {
@@ -30,6 +31,12 @@ internal sealed class TrayController : IDisposable
         retry.Interval = TimeSpan.FromSeconds(1);
         retry.IsRepeating = false;
         retry.Tick += (_, _) => { Refresh(); if (!icon.IsAdded && ++attempts < 60) retry.Start(); };
+        // The second press of a double click usually follows within this time: then only the window opens. It is short
+        // enough that a single click still feels immediate.
+        click = dispatcher.CreateTimer();
+        click.Interval = TimeSpan.FromMilliseconds(120);
+        click.IsRepeating = false;
+        click.Tick += (_, _) => OpenFlyout(byKeyboard: false);
         Native.AllowDarkMenus();
         Refresh();
         if (!icon.IsAdded) retry.Start();
@@ -46,6 +53,7 @@ internal sealed class TrayController : IDisposable
     {
         engine.StateChanged -= Refresh;
         retry.Stop();
+        click.Stop();
         Notifications.Presenter = null;
         host.Message = null;
         icon.Dispose();
@@ -73,6 +81,12 @@ internal sealed class TrayController : IDisposable
         }
     }
 
+    private void OpenFlyout(bool byKeyboard)
+    {
+        if (Flyout.IsOpen) return;
+        Flyout.Open(icon.TryGetRect(out var rect) ? rect : new NativeRect { Left = pointer.X, Top = pointer.Y, Right = pointer.X + 1, Bottom = pointer.Y + 1 }, byKeyboard);
+    }
+
     private void OnIcon(uint message, int x, int y)
     {
         switch (message)
@@ -80,11 +94,10 @@ internal sealed class TrayController : IDisposable
             // The press has already taken the focus from an open flyout and closed it; the click must not reopen it.
             case Native.WM_LBUTTONDOWN: ignoreSelect = Flyout.IsOpen || Flyout.ClosedJustNow; break;
             case Native.NIN_SELECT when ignoreSelect: ignoreSelect = false; Flyout.Dismiss(); break;
-            case Native.NIN_SELECT or Native.NIN_KEYSELECT:
-                if (!Flyout.IsOpen) Flyout.Open(icon.TryGetRect(out var rect) ? rect : new NativeRect { Left = x, Top = y, Right = x + 1, Bottom = y + 1 }, message == Native.NIN_KEYSELECT);
-                break;
-            case Native.WM_LBUTTONDBLCLK: ignoreSelect = true; Flyout.Dismiss(); App.Current.ShowWindow(); break;
-            case Native.WM_CONTEXTMENU: Flyout.Dismiss(); TrayMenu.Show(host.Window.Handle, x, y); break;
+            case Native.NIN_SELECT: pointer = (x, y); click.Start(); break;
+            case Native.NIN_KEYSELECT: pointer = (x, y); OpenFlyout(byKeyboard: true); break;
+            case Native.WM_LBUTTONDBLCLK: click.Stop(); ignoreSelect = true; Flyout.Dismiss(); App.Current.ShowWindow(); break;
+            case Native.WM_CONTEXTMENU: click.Stop(); Flyout.Dismiss(); TrayMenu.Show(host.Window.Handle, x, y); break;
             case Native.NIN_BALLOONUSERCLICK: App.Current.ShowWindow(); break;
         }
     }

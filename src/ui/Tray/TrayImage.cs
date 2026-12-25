@@ -6,7 +6,7 @@ using Microsoft.Win32;
 
 namespace Somike.Tray;
 
-internal enum TrayState { Idle, Live, Waiting }
+internal enum TrayState { Idle, Waiting, Live, Problem }
 
 /// <summary>
 /// Turns the white icons in Assets into an HICON of the exact size and colour the taskbar needs. Each size in the
@@ -14,7 +14,7 @@ internal enum TrayState { Idle, Live, Waiting }
 /// </summary>
 internal static class TrayImage
 {
-    private static readonly Dictionary<TrayState, byte[]> Files = [];
+    private static readonly Dictionary<string, byte[]> Files = [];
 
     /// <summary>Pixels of a small icon on the taskbar's own monitor.</summary>
     public static int Size
@@ -28,7 +28,7 @@ internal static class TrayImage
         }
     }
 
-    /// <summary>0xBBGGRR: white or black like the Windows icons, the theme's own text colour in high contrast.</summary>
+    /// <summary>0xBBGGRR: the white or near black of the Windows icons, the theme's own text colour in high contrast.</summary>
     public static unsafe uint Color
     {
         get
@@ -39,14 +39,17 @@ internal static class TrayImage
             if (Native.SystemParametersInfo(getHighContrast, contrast.Size, ref contrast, 0) && (contrast.Flags & on) != 0) return Native.GetSysColor(windowText);
             // The taskbar follows the Windows mode, not the app mode.
             using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
-            return key?.GetValue("SystemUsesLightTheme") is 1 ? 0u : 0xFFFFFFu;
+            return key?.GetValue("SystemUsesLightTheme") is 1 ? 0x1A1A1Au : 0xFFFFFFu;
         }
     }
 
     /// <summary>The caller owns the icon.</summary>
     public static nint Create(TrayState state, int size, uint color)
     {
-        if (!Files.TryGetValue(state, out var file)) Files[state] = file = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Assets", $"Tray{state}.ico"));
+        // Dimmed bars need more strength in dark ink on a light taskbar.
+        var dark = (color & 0xFF) * 299 + (color >> 8 & 0xFF) * 587 + (color >> 16 & 0xFF) * 114 < 128_000;
+        var name = state == TrayState.Idle && dark ? "TrayIdleLight.ico" : $"Tray{state}.ico";
+        if (!Files.TryGetValue(name, out var file)) Files[name] = file = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Assets", name));
         var (side, bits) = Find(file, size);
         const int header = 40;
         for (var i = 0; i < side * side; i++)
