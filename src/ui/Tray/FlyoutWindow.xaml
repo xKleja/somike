@@ -7,9 +7,13 @@
     <!-- One left and right edge, 12 between rows. The switch carries 12 px of empty space for a label at its right;
          the negative margin brings it to the edge. -->
     <StackPanel x:Name="ControlsPanel" Padding="24,16,24,20" Spacing="12">
-      <!-- Room for both lines: the flyout keeps its height when the sentence changes. -->
-      <Grid MinHeight="36">
-        <StackPanel VerticalAlignment="Center">
+      <!-- The longest usual sentences, invisible: the flyout keeps its height when the sentence changes. -->
+      <Grid>
+        <StackPanel Opacity="0">
+          <TextBlock Text="Others hear all system audio, not your voice" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" MaxLines="2" AutomationProperties.AccessibilityView="Raw"/>
+          <TextBlock Text="Sending starts when it opens. Others hear only your voice until then." Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" MaxLines="2" AutomationProperties.AccessibilityView="Raw"/>
+        </StackPanel>
+        <StackPanel>
           <TextBlock x:Name="TitleText" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
           <TextBlock x:Name="DetailText" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
         </StackPanel>

@@ -2,6 +2,7 @@ using System;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Somike.Engine;
+using Somike.Services;
 
 namespace Somike.Pages;
 
@@ -15,8 +16,9 @@ public sealed partial class SetupNoticeBar : UserControl
     public SetupNoticeBar()
     {
         InitializeComponent();
-        Loaded += (_, _) => { Engine.StateChanged += Refresh; Engine.SetupFinished += OnFinished; Refresh(); };
-        Unloaded += (_, _) => { Engine.StateChanged -= Refresh; Engine.SetupFinished -= OnFinished; };
+        SizeChanged += (_, e) => { if (e.NewSize.Width != e.PreviousSize.Width) Bar.MinHeight = 0; };
+        Loaded += (_, _) => { StatusFeed.Current.Changed += Refresh; Engine.SetupFinished += OnFinished; Refresh(); };
+        Unloaded += (_, _) => { StatusFeed.Current.Changed -= Refresh; Engine.SetupFinished -= OnFinished; };
     }
 
     /// <summary>A problem only the page knows about. Shown when there is nothing more important.</summary>
@@ -35,9 +37,12 @@ public sealed partial class SetupNoticeBar : UserControl
 
     private void Refresh()
     {
-        if (Engine.State.Setup.Busy) last = null;
-        var notice = SetupNotice.For(Engine.State, last) ?? (Engine.State.View == "setup" ? null : extra);
+        var state = StatusFeed.Current.State;
+        if (state.Setup.Busy) last = null;
+        var notice = SetupNotice.For(state, last) ?? (state.View == "setup" ? null : extra);
         if (notice == shown) return;
+        // One problem after another: a shorter text does not pull the page up again.
+        Bar.MinHeight = shown is null || notice is null ? 0 : Bar.ActualHeight;
         shown = notice;
         Visibility = notice is null ? Visibility.Collapsed : Visibility.Visible;
         if (notice is null) return;

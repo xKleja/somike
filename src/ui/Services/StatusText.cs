@@ -23,14 +23,19 @@ internal static class StatusText
         return Phase(state) switch
         {
             "live" when Blocked(state) => WithoutApp(state),
-            "live" => state.MuteMic || state.MicMutedInWindows ? $"Others hear {name}, not your voice" : $"Others hear {name} and your voice",
+            // Whether the app gets through a mute in Windows depends on the microphone: promise nothing.
+            "live" when state.MicMutedInWindows => "Others can't hear your voice",
+            "live" => state.MuteMic ? $"Others hear {name}, not your voice" : $"Others hear {name} and your voice",
             "waiting" => $"Waiting for {name}",
             "error" => "Reconnecting",
             _ => WithoutApp(state),
         };
     }
 
-    /// <summary>"" when everything runs as the title says.</summary>
+    /// <summary>What people have to know most: a call or game that is muted sends nothing at all, and Somike can't see that.</summary>
+    public const string Unmuted = "If you mute yourself in a call or game, the app goes silent too.";
+
+    /// <summary>One line below the title. "" only when there is no microphone set up: the line never comes and goes.</summary>
     public static string Detail(EngineState state)
     {
         if (state.Mics.Count == 0) return "Plug one in and it appears here.";
@@ -41,14 +46,16 @@ internal static class StatusText
         return Phase(state) switch
         {
             "live" when blocked => $"{Capital(name)} can't be sent until the microphone is repaired.",
+            "live" when state.MicMutedInWindows => $"{Capital(name)} may not get through while your microphone is muted in Windows.",
             "live" when HearsItself(state) => $"{Callers(app, name)} will hear themselves.",
             "live" when !state.Injector.MicInUse => "No app is using your microphone right now.",
             "live" when app is { Active: false } => $"{name} is quiet right now.",
-            "live" => "",
+            "live" => Unmuted,
             "waiting" => $"Sending starts when it opens. {WithoutApp(state)} until then.",
             "error" => $"{News(state.Live.Message)} {WithoutApp(state)} until then.".TrimStart(),
             _ when app is null => "Choose an app, then start.",
             _ when blocked => "Repair the microphone first, then start.",
+            _ when state.MicMutedInWindows => "Your microphone is muted in Windows. Unmute it, then start.",
             _ when HearsItself(state) => $"If you start, {Callers(app, name, "people")} will hear themselves.",
             _ => state.MuteMic ? $"Start to send {name} instead of your voice." : $"Start to send {name} to your microphone.",
         };

@@ -118,14 +118,14 @@ public sealed partial class FlyoutWindow : Window
         IsOpen = open;
         if (open)
         {
-            engine.StateChanged += Fill;
+            StatusFeed.Current.Changed += Fill;
             engine.IconsChanged += FillApps;
             engine.Level += OnLevel;
             Fill();
         }
         else
         {
-            engine.StateChanged -= Fill;
+            StatusFeed.Current.Changed -= Fill;
             engine.IconsChanged -= FillApps;
             engine.Level -= OnLevel;
         }
@@ -154,14 +154,14 @@ public sealed partial class FlyoutWindow : Window
     private void Fill()
     {
         filling = true;
-        var state = engine.State;
+        var state = StatusFeed.Current.State;
         var ready = state.Injector.Installed;
         if (!App.Current.Options.IsUnattended) Root.RequestedTheme = media.Panel.RequestedTheme = App.Current.Preferences.ElementTheme;
         ControlsPanel.Visibility = ready ? Visibility.Visible : Visibility.Collapsed;
         SetupPanel.Visibility = ready ? Visibility.Collapsed : Visibility.Visible;
         SetupText.Text = state.Setup.Busy ? "Setting up your microphone." : "Somike is not set up on this microphone yet.";
         SetupButton.IsEnabled = !state.Setup.Busy;
-        TitleText.Text = StatusText.Title(state, 18);
+        TitleText.Text = StatusText.Title(state, 14);
         DetailText.Text = StatusText.Detail(state);
         StartButton.Content = state.Live.On ? "Stop" : "Start";
         StartButton.Style = (Style)Application.Current.Resources[state.Live.On ? "DefaultButtonStyle" : "AccentButtonStyle"];
@@ -178,10 +178,10 @@ public sealed partial class FlyoutWindow : Window
     private void FillApps()
     {
         filling = true;
-        var apps = engine.State.Sources.Select(a => new FlyoutApp(a.Id, a.Name, a.System ? "\uE7F5" : "\uECAA", a.System ? null : AppIcon.Find(a.IconKey))).ToArray();
+        var apps = StatusFeed.Current.State.Sources.Select(a => new FlyoutApp(a.Id, a.Name, a.System ? "\uE7F5" : "\uECAA", a.System ? null : AppIcon.Find(a.IconKey))).ToArray();
         // Replacing equal items would close an open list.
         if (AppPicker.ItemsSource is not FlyoutApp[] old || !old.SequenceEqual(apps)) AppPicker.ItemsSource = apps;
-        AppPicker.SelectedItem = ((FlyoutApp[])AppPicker.ItemsSource).FirstOrDefault(a => a.Id == engine.State.SourceId);
+        AppPicker.SelectedItem = ((FlyoutApp[])AppPicker.ItemsSource).FirstOrDefault(a => a.Id == StatusFeed.Current.State.SourceId);
         filling = false;
     }
 

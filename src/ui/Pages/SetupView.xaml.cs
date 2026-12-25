@@ -3,6 +3,7 @@ using System.Linq;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Somike.Engine;
+using Somike.Services;
 
 namespace Somike.Pages;
 
@@ -16,16 +17,19 @@ public sealed partial class SetupView : UserControl, INotifyPropertyChanged
     public SetupView()
     {
         InitializeComponent();
+        StartWithWindows.Visibility = Show(SetupAutostart.CanOffer);
+        // For another microphone the user has already decided: offer it, but do not decide again.
+        StartWithWindows.IsChecked = StatusFeed.Current.State.Mics.All(m => !m.Installed);
         Loaded += (_, _) =>
         {
-            Engine.StateChanged += Refresh;
+            StatusFeed.Current.Changed += Refresh;
             Engine.PreflightReceived += OnPreflight;
             Engine.SetupFinished += OnFinished;
             Refresh();
         };
         Unloaded += (_, _) =>
         {
-            Engine.StateChanged -= Refresh;
+            StatusFeed.Current.Changed -= Refresh;
             Engine.PreflightReceived -= OnPreflight;
             Engine.SetupFinished -= OnFinished;
         };
@@ -37,10 +41,11 @@ public sealed partial class SetupView : UserControl, INotifyPropertyChanged
     public bool HasMic { get; private set; }
     public bool NoMic => !HasMic;
     public bool Busy { get; private set; }
+    public bool NotBusy => !Busy;
 
     private void Refresh()
     {
-        var state = Engine.State;
+        var state = StatusFeed.Current.State;
         HasMic = state.Mics.Count > 0;
         Busy = state.Setup.Busy;
         if (Busy || mic != state.MicId) last = null;  // the result belongs to one microphone
@@ -86,11 +91,19 @@ public sealed partial class SetupView : UserControl, INotifyPropertyChanged
         Result.StartBringIntoView(new() { AnimationDesired = false });
     }
 
-    private void OnStart(object sender, RoutedEventArgs e) => Engine.Send("setup");
+    private void OnStart(object sender, RoutedEventArgs e)
+    {
+        RememberAutostart();
+        Engine.Send("setup");
+    }
+
+    private void RememberAutostart() => SetupAutostart.Wanted = StartWithWindows.Visibility == Visibility.Visible && StartWithWindows.IsChecked == true;
 
     private void OnResultAction(object sender, RoutedEventArgs e)
     {
-        if (outcome == "refused") Engine.Send("setup", new { strategy = "composite" }); else Engine.Send("openLogs");
+        if (outcome != "refused") { Engine.Send("openLogs"); return; }
+        RememberAutostart();
+        Engine.Send("setup", new { strategy = "composite" });
     }
 
     private Visibility Show(bool value) => value ? Visibility.Visible : Visibility.Collapsed;

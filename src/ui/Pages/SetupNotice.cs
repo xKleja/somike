@@ -35,7 +35,7 @@ public sealed record SetupNotice(InfoBarSeverity Severity, string Title, string 
                 "It may keep Somike from sending. Repairing switches it off.", NoticeAction.Repair, "Repair");
         if (s.MicMutedInWindows)
             return new(InfoBarSeverity.Warning, "Your microphone is muted in Windows",
-                "Others can't hear your voice. Somike can still send an app.", NoticeAction.SoundSettings, "Sound settings");
+                "Others can't hear your voice, and may not hear the app either.", NoticeAction.SoundSettings, "Sound settings");
         return null;
     }
 }

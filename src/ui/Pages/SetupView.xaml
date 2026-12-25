@@ -39,7 +39,13 @@
         </Grid>
       </Border>
 
-      <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="16" Margin="0,16,0,0" MinHeight="40">
+      <CheckBox x:Name="StartWithWindows" Margin="0,12,0,0" VerticalContentAlignment="Top" IsEnabled="{x:Bind NotBusy, Mode=OneWay}" AutomationProperties.Name="Start with Windows">
+        <StackPanel>
+          <TextBlock Text="Start with Windows"/>
+          <TextBlock Text="Somike waits in the tray and sends nothing until you start it." Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+        </StackPanel>
+      </CheckBox>
+      <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="16" Margin="0,12,0,0" MinHeight="40">
         <Button x:Name="StartButton" Content="Set up" MinWidth="120" Style="{StaticResource AccentButtonStyle}" Click="OnStart"/>
         <ProgressRing Grid.Column="1" Width="20" Height="20" IsActive="{x:Bind Busy, Mode=OneWay}" Visibility="{x:Bind Show(Busy), Mode=OneWay}" AutomationProperties.Name="Setting up"/>
         <TextBlock x:Name="BusyText" Grid.Column="2" VerticalAlignment="Center" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" Visibility="{x:Bind Show(Busy), Mode=OneWay}"/>
