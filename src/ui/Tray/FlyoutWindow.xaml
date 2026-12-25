@@ -4,17 +4,16 @@
   <Grid x:Name="Root" VerticalAlignment="Top" RowDefinitions="Auto,Auto" SizeChanged="OnContentSizeChanged">
     <Grid.KeyboardAccelerators><KeyboardAccelerator Key="Escape" Invoked="OnEscape"/></Grid.KeyboardAccelerators>
 
-    <!-- One left and right edge, 12 between rows. The switches carry 12 px of empty space for a label at their right;
-         the negative margin brings them to the edge. -->
+    <!-- One left and right edge, 12 between rows. The switch carries 12 px of empty space for a label at its right;
+         the negative margin brings it to the edge. -->
     <StackPanel x:Name="ControlsPanel" Padding="16" Spacing="12">
       <controls:NowPlayingCard x:Name="NowPlaying"/>
-      <!-- Room for three lines in all: the flyout keeps its height when the sentence changes. -->
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" MinHeight="52">
+      <!-- Room for both lines: the flyout keeps its height when the sentence changes. -->
+      <Grid MinHeight="36">
         <StackPanel VerticalAlignment="Center">
           <TextBlock x:Name="TitleText" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
           <TextBlock x:Name="DetailText" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
         </StackPanel>
-        <ToggleSwitch x:Name="LiveSwitch" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Margin="0,0,-12,0" VerticalAlignment="Center" Toggled="OnLiveToggled" AutomationProperties.Name="Send sound to your microphone"/>
       </Grid>
       <ComboBox x:Name="AppPicker" HorizontalAlignment="Stretch" SelectionChanged="OnAppPicked" AutomationProperties.Name="App" PlaceholderText="Choose an app">
         <ComboBox.ItemTemplate>
@@ -35,9 +34,10 @@
         <controls:LevelMeter x:Name="LevelBar" Segments="20" Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="1"/>
       </Grid>
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-        <TextBlock Text="Replace my voice" VerticalAlignment="Center" TextWrapping="Wrap"/>
-        <ToggleSwitch x:Name="ReplaceSwitch" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Margin="0,0,-12,0" Toggled="OnReplaceToggled" AutomationProperties.Name="Replace my voice"/>
+        <TextBlock Text="Send my voice too" VerticalAlignment="Center" TextWrapping="Wrap"/>
+        <ToggleSwitch x:Name="VoiceSwitch" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Margin="0,0,-12,0" Toggled="OnVoiceToggled" AutomationProperties.Name="Send my voice too"/>
       </Grid>
+      <Button x:Name="StartButton" HorizontalAlignment="Stretch" Click="OnStart"/>
     </StackPanel>
 
     <StackPanel x:Name="SetupPanel" Padding="16" Spacing="12" Visibility="Collapsed">

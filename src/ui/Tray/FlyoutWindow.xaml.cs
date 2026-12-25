@@ -79,7 +79,7 @@ public sealed partial class FlyoutWindow : Window
             AppWindow.Show(!App.Current.Options.Hidden);
             if (App.Current.Options.Hidden) return;
             Native.SetForegroundWindow(WinRT.Interop.WindowNative.GetWindowHandle(this));
-            (ControlsPanel.Visibility == Visibility.Visible ? (Control)LiveSwitch : SetupButton).Focus(byKeyboard ? FocusState.Keyboard : FocusState.Programmatic);
+            (ControlsPanel.Visibility == Visibility.Visible ? StartButton : SetupButton).Focus(byKeyboard ? FocusState.Keyboard : FocusState.Programmatic);
             // Moving to a screen with another scale resizes the window once more.
             DispatcherQueue.TryEnqueue(Place);
         });
@@ -139,9 +139,11 @@ public sealed partial class FlyoutWindow : Window
         SetupButton.IsEnabled = !state.Setup.Busy;
         TitleText.Text = StatusText.Title(state, 18);
         DetailText.Text = StatusText.Detail(state);
-        LiveSwitch.IsOn = state.Live.On;
+        StartButton.Content = state.Live.On ? "Stop" : "Start";
+        StartButton.Style = (Style)Application.Current.Resources[state.Live.On ? "DefaultButtonStyle" : "AccentButtonStyle"];
+        StartButton.IsEnabled = state.Live.On || state.SourceId.Length > 0;
         if (state.Live.Phase != "live") LevelBar.Clear();
-        ReplaceSwitch.IsOn = state.MuteMic;
+        VoiceSwitch.IsOn = !state.MuteMic;
         // While the slider moves, the answers of the engine are a few steps behind.
         if (DateTimeOffset.Now - volumeChangedAt > TimeSpan.FromMilliseconds(500)) VolumeSlider.Value = Math.Round(state.Gain * 100);
         VolumeText.Text = $"{VolumeSlider.Value:0}%";
@@ -164,8 +166,8 @@ public sealed partial class FlyoutWindow : Window
     private void OnEscape(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args) { args.Handled = true; Dismiss(); }
     private void OnOpenWindow(object sender, RoutedEventArgs e) { Dismiss(); App.Current.ShowWindow(); }
     private void OnOpenSettings(object sender, RoutedEventArgs e) { Dismiss(); App.Current.ShowWindow("settings"); }
-    private void OnLiveToggled(object sender, RoutedEventArgs e) { if (!filling) engine.Send("setLive", new { value = LiveSwitch.IsOn }); }
-    private void OnReplaceToggled(object sender, RoutedEventArgs e) { if (!filling) engine.Send("setMuteMic", new { value = ReplaceSwitch.IsOn }); }
+    private void OnStart(object sender, RoutedEventArgs e) => engine.Send("setLive", new { value = !engine.State.Live.On });
+    private void OnVoiceToggled(object sender, RoutedEventArgs e) { if (!filling) engine.Send("setMuteMic", new { value = !VoiceSwitch.IsOn }); }
 
     private void OnAppPicked(object sender, SelectionChangedEventArgs e)
     {

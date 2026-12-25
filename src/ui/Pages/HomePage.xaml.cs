@@ -68,7 +68,7 @@ public sealed partial class HomePage : Page, INotifyPropertyChanged
         // The picker is as wide as this at most, whatever the names of the microphones.
         const double picker = 320;
         MicPicker.Width = Math.Min(picker, Math.Max(space - MicLabel.ActualWidth - 12, 0));
-        var voiceBelow = MicLabel.ActualWidth + 12 + picker + 24 + ReplaceVoice.ActualWidth > space;
+        var voiceBelow = MicLabel.ActualWidth + 12 + picker + 24 + SendVoice.ActualWidth > space;
         VisualStateManager.GoToState(this, buttonBelow ? "ButtonBelow" : "ButtonBeside", false);
         VisualStateManager.GoToState(this, voiceBelow ? "VoiceBelow" : "VoiceBeside", false);
         // Room for the usual longest title and one line of detail: the button stays put when the state changes.
@@ -110,9 +110,9 @@ public sealed partial class HomePage : Page, INotifyPropertyChanged
         if (!applying && Apps.SelectedItem is AppRow row) Engine.Send("selectSource", new { id = row.Id });
     }
 
-    private void OnReplaceVoice(object sender, RoutedEventArgs e)
+    private void OnSendVoice(object sender, RoutedEventArgs e)
     {
-        if (!applying) Engine.Send("setMuteMic", new { value = ((ToggleSwitch)sender).IsOn });
+        if (!applying) Engine.Send("setMuteMic", new { value = !((ToggleSwitch)sender).IsOn });
     }
 
     private string PageTitle(bool setup) => setup ? "Set up Somike" : "Home";

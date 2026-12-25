@@ -18,7 +18,7 @@ public sealed record HomeView
     public bool Live { get; init; }
     public bool CanSwitch { get; init; }
     public double Gain { get; init; } = 1;
-    public bool ReplaceVoice { get; init; }
+    public bool SendVoice { get; init; }
 
     public static HomeView From(EngineState s)
     {
@@ -36,7 +36,7 @@ public sealed record HomeView
             Live = s.Live.On && s.Live.Phase == "live",
             CanSwitch = s.Live.On || (app is not null && s.Injector.Installed && !blocked && !s.Setup.Busy),
             Gain = s.Gain,
-            ReplaceVoice = s.MuteMic,
+            SendVoice = !s.MuteMic,
         };
     }
 }

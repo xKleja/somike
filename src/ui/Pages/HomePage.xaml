@@ -43,8 +43,8 @@
               </Button>
               <TextBlock x:Name="MicLabel" Grid.Row="2" Text="Microphone" VerticalAlignment="Center"/>
               <pages:SetupMicPicker x:Name="MicPicker" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="3" HorizontalAlignment="Left" VerticalAlignment="Center" ToolTipService.ToolTip="Choose the same one in your call or game"/>
-              <ToggleSwitch x:Name="ReplaceVoice" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="3" HorizontalAlignment="Right" MinWidth="0" OnContent="Replace my voice" OffContent="Replace my voice"
-                            IsOn="{x:Bind View.ReplaceVoice, Mode=OneWay}" Toggled="OnReplaceVoice" SizeChanged="OnSpaceChanged" AutomationProperties.Name="Replace my voice"
+              <ToggleSwitch x:Name="SendVoice" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="3" HorizontalAlignment="Right" MinWidth="0" OnContent="Send my voice too" OffContent="Send my voice too"
+                            IsOn="{x:Bind View.SendVoice, Mode=OneWay}" Toggled="OnSendVoice" SizeChanged="OnSpaceChanged" AutomationProperties.Name="Send my voice too"
                             ToolTipService.ToolTip="While Somike is sending, others hear only the app"/>
             </Grid>
           </Grid>
@@ -103,8 +103,8 @@
         <VisualState x:Name="VoiceBeside"/>
         <VisualState x:Name="VoiceBelow">
           <VisualState.Setters>
-            <Setter Target="ReplaceVoice.(Grid.Row)" Value="3"/>
-            <Setter Target="ReplaceVoice.HorizontalAlignment" Value="Left"/>
+            <Setter Target="SendVoice.(Grid.Row)" Value="3"/>
+            <Setter Target="SendVoice.HorizontalAlignment" Value="Left"/>
           </VisualState.Setters>
         </VisualState>
       </VisualStateGroup>

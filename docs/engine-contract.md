@@ -64,7 +64,7 @@ improve an installation that works.
 | `selectSource` / `selectMic` | `id` |
 | `setLive` | `value`; `toggleLive` takes nothing |
 | `setGain` | `value` 0..2 |
-| `setMuteMic` | `value`: replace my voice with the app |
+| `setMuteMic` | `value`: true sends only the app, without my voice |
 | `setup.check` | asks for `setup.preflight`. Setup, repair and removal restart Windows Audio, which interrupts `usingMic` and `playing` |
 | `setup` | `strategy`: omitted or `composite` (after `refused`). Also repairs. The UI has confirmed already |
 | `uninstall` | `id`: optional, a microphone from `mics`; omitted: the selected one. The UI has confirmed already |
