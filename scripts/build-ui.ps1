@@ -1,19 +1,25 @@
 <#
 .SYNOPSIS
     Builds the WinUI app (src/ui). With -Screenshots, also renders every page with demo data.
+.DESCRIPTION
+    A quick development build; scripts/publish.ps1 makes the build that is shipped. Set SOMIKE_DOTNET to use a
+    dotnet.exe that is not on PATH.
 .EXAMPLE
     ./scripts/build-ui.ps1
     ./scripts/build-ui.ps1 -Screenshots build/shots
+    ./scripts/build-ui.ps1 -Jobs 4
 #>
 [CmdletBinding()]
 param([string]$Configuration = 'Release', [string]$Screenshots, [string[]]$Pages = @('home','mic','soundboard','settings'),
-      [string[]]$Themes = @('dark','light'), [string]$Scenario = 'main', [int]$Width = 0, [int]$Height = 0, [switch]$NoBuild)
+      [string[]]$Themes = @('dark','light'), [string]$Scenario = 'main', [int]$Width = 0, [int]$Height = 0, [switch]$NoBuild,
+      [ValidateRange(0, 256)][int]$Jobs = 0)   # parallel build processes; 0 = one per processor
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $dotnet = if ($env:SOMIKE_DOTNET) { $env:SOMIKE_DOTNET } else { 'dotnet' }
 $out = Join-Path $root 'build\ui'
 if (-not $NoBuild) {
-    & $dotnet build "$root\src\ui\Somike.csproj" -c $Configuration -o $out -v minimal --nologo
+    $parallel = @(if ($Jobs) { "-m:$Jobs" })
+    & $dotnet build "$root\src\ui\Somike.csproj" -c $Configuration -o $out -v minimal --nologo @parallel
     if ($LASTEXITCODE) { throw "UI build failed ($LASTEXITCODE)" }
 }
 if ($Screenshots) {
