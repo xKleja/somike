@@ -20,6 +20,10 @@ public sealed partial class SettingsPage : Page
     public SettingsPage()
     {
         InitializeComponent();
+        Screenshot.Dialogs["uninstall"] = () => _ = RemoveAsync(Engine.State.Mics[0]);
+        Screenshot.Dialogs["about"] = () => { AboutCard.IsExpanded = UpdatesCard.IsExpanded = true; UpdatesCard.SizeChanged += (_, _) => Scroller.ChangeView(null, Scroller.ScrollableHeight, null, true); };
+        Screenshot.Dialogs["check"] = () => _ = Updates.CheckNowAsync();
+        Screenshot.Dialogs["record"] = LiveRecorder.StartRecording;
         AutostartSwitch.IsOn = Autostart.IsEnabled;
         LiveRecorder.UsedBy = key => SoundHotkeys.UsedBy(key, SoundHotkeys.Live);
         LiveRecorder.Changed += key => Engine.Send("app.set", new { liveHotkey = key });
@@ -84,11 +88,11 @@ public sealed partial class SettingsPage : Page
         MicList.Children.Clear();
         foreach (var mic in mics)
         {
-            var button = new Button { Content = mic.Installed ? "Remove" : "Go to Home" };
+            var button = new Button { Content = mic.Installed ? "Remove Somike" : "Go to Home" };
             button.Click += async (_, _) => { if (mic.Installed) await RemoveAsync(mic); else App.Current.Window.Navigate("home"); };
-            MicList.Children.Add(MicCard(mic.Name, mic.Installed ? "Somike is set up on this microphone" : "Somike isn't set up on this microphone yet", button));
+            MicList.Children.Add(MicCard(mic.Name, mic.Installed ? "Somike is set up on this microphone." : "Somike isn't set up on this microphone yet.", button));
         }
-        if (mics.Length == 0) MicList.Children.Add(MicCard("No microphone", "Connect a microphone to use Somike", null));
+        if (mics.Length == 0) MicList.Children.Add(MicCard("No microphone", "Connect a microphone to use Somike.", null));
     }
 
     private static SettingsCard MicCard(string name, string description, Button? button) =>
@@ -100,12 +104,16 @@ public sealed partial class SettingsPage : Page
         SetupNotice.Severity = result.Outcome == "ok" ? InfoBarSeverity.Success : InfoBarSeverity.Error;
         SetupNotice.Message = result.Message.Length > 0 ? result.Message : (result.Outcome, result.Action) switch
         {
-            ("ok", "uninstall") => "Somike is removed from this microphone.",
+            ("ok", "uninstall") => "Somike was removed from the microphone.",
             ("ok", _) => "Somike is set up again.",
             (_, "uninstall") => "Somike could not be removed. Nothing was changed.",
             _ => "The repair didn't work. Open the logs to see why.",
         };
     }
+
+    /// <summary>The combo boxes are as wide as the widest of them, at any text size.</summary>
+    private void OnComboSizeChanged(object sender, SizeChangedEventArgs e) =>
+        ThemeBox.MinWidth = AutoStopBox.MinWidth = Math.Max(ThemeBox.ActualWidth, AutoStopBox.ActualWidth);
 
     // ---- actions
 
@@ -129,7 +137,7 @@ public sealed partial class SettingsPage : Page
     private async Task RemoveAsync(Mic mic)
     {
         if (!await SoundDialogs.ConfirmAsync(this, "Remove Somike from this microphone?",
-            $"“{mic.Name}” goes back to how it was. Windows asks for permission, and all sound pauses for a moment. Your sounds and settings stay.", "Remove")) return;
+            $"“{mic.Name}” goes back to how it was. Windows asks for permission, and all sound pauses for a moment. Your sounds and settings stay.", "Remove Somike")) return;
         SetupNotice.IsOpen = false;
         Engine.Send("uninstall", new { id = mic.Id });
     }
@@ -159,10 +167,10 @@ public sealed partial class SettingsPage : Page
 
     private string UpdateText(string result, bool checking)
     {
-        if (checking) return "Asking GitHub";
+        if (checking) return "Asking GitHub.";
         if (result.Length > 0) return result;
         var last = Preferences.LastUpdateCheck;
-        return last == default ? "Not checked for updates yet" : $"Last checked {last.LocalDateTime:g}";
+        return last == default ? "Not checked yet." : $"Last checked {last.LocalDateTime:g}.";
     }
 
     private bool Not(bool value) => !value;
