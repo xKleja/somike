@@ -24,15 +24,15 @@ if (-not $NoBuild) {
 }
 if ($Screenshots) {
     $dir = [IO.Path]::GetFullPath($Screenshots, $root)
-    $jobs = foreach ($page in $Pages) { foreach ($theme in $Themes) {
+    $runs = foreach ($page in $Pages) { foreach ($theme in $Themes) {
         $file = Join-Path $dir "$page-$Scenario-$theme$(if ($Width) { "-$Width" }).png"
         $arguments = "--demo $Scenario --screenshot `"$file`" --page $page --theme $theme"
         if ($Width) { $arguments += " --width $Width" }; if ($Height) { $arguments += " --height $Height" }
         @{ File = $file; Process = Start-Process "$out\Somike.exe" $arguments -PassThru }
     } }
-    foreach ($job in $jobs) {
-        if (-not $job.Process.WaitForExit(30000)) { $job.Process.Kill(); throw "Timed out: $($job.File)" }
-        if (-not (Test-Path $job.File)) { throw "No screenshot: $($job.File) (exit $($job.Process.ExitCode))" }
-        $job.File
+    foreach ($run in $runs) {
+        if (-not $run.Process.WaitForExit(30000)) { $run.Process.Kill(); throw "Timed out: $($run.File)" }
+        if (-not (Test-Path $run.File)) { throw "No screenshot: $($run.File) (exit $($run.Process.ExitCode))" }
+        $run.File
     }
 }
