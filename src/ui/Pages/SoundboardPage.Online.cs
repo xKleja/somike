@@ -72,17 +72,20 @@ public sealed partial class SoundboardPage
             if (own is not null) item.Update(own);
             More.Add(item);
         }
-        ShowOnlineStatus(More.Count == 0 && Items.Count == 0 ? "No sounds found." : "", busy: false, canLoadMore: More.Count > 0 && results.Page < results.PageCount);
+        ShowOnlineStatus(More.Count == 0 && Items.Count == 0 ? "No sounds found." : "", busy: false, canLoadMore: More.Count > 0 && results.Page < results.PageCount,
+            canBrowse: More.Count > 0 || Items.Count == 0);
         ShowPlaying();
     }
 
-    private void ShowOnlineStatus(string text, bool busy, bool canLoadMore = false)
+    private void ShowOnlineStatus(string text, bool busy, bool canLoadMore = false, bool canBrowse = false)
     {
         MorePanel.Visibility = busy || text.Length > 0 || More.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         MoreStatus.Text = text;
         MoreStatus.Visibility = text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         MoreBusy.IsActive = busy;
         LoadMore.Visibility = canLoadMore ? Visibility.Visible : Visibility.Collapsed;
+        BrowserSearch.Visibility = canBrowse ? Visibility.Visible : Visibility.Collapsed;
+        BrowserSearch.Margin = new Thickness(canLoadMore ? 0 : -12, 0, 0, 0);
     }
 
     /// <summary>Added results become the user's sounds where they are; removed ones turn back.</summary>

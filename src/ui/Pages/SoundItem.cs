@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Somike.Controls;
 using Somike.Engine;
@@ -11,7 +12,7 @@ namespace Somike.Pages;
 /// </summary>
 public sealed partial class SoundItem : ObservableObject
 {
-    private const string Play = "\uE768", Stop = "\uEE95", Warning = "\uE7BA";
+    private const string Play = "\uF5B0", Stop = "\uEE95";
     private string onlineState = "idle";
 
     public SoundItem(Sound sound) { Sound = sound; Update(sound); }
@@ -29,13 +30,18 @@ public sealed partial class SoundItem : ObservableObject
 
     [ObservableProperty] public partial string Name { get; private set; } = "";
     [ObservableProperty] public partial string Caption { get; private set; } = "";
-    [ObservableProperty] public partial bool HasProblem { get; private set; }
+    /// <summary>The hotkey, key by key.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasKeys), nameof(HasNoKeys))] public partial IReadOnlyList<string> Keys { get; private set; } = [];
+    public bool HasKeys => Keys.Count > 0;
+    public bool HasNoKeys => Keys.Count == 0;
+    [ObservableProperty] public partial bool IsKeyTaken { get; private set; }
+    [ObservableProperty] public partial bool IsBroken { get; private set; }
     [ObservableProperty] public partial bool IsLoading { get; private set; }
     [ObservableProperty] public partial bool IsPlaying { get; private set; }
     [ObservableProperty] public partial bool HasProgress { get; private set; }
     /// <summary>0..100</summary>
     [ObservableProperty] public partial double Progress { get; private set; }
-    /// <summary>Play, stop, or a warning; empty while loading.</summary>
+    /// <summary>Play or stop; empty while loading or broken.</summary>
     [ObservableProperty] public partial string Glyph { get; private set; } = Play;
     [ObservableProperty] public partial bool IsOwn { get; private set; }
     [ObservableProperty] public partial bool CanAdd { get; private set; }
@@ -50,10 +56,11 @@ public sealed partial class SoundItem : ObservableObject
         IsOwn = true;
         CanAdd = IsAdding = false;
         Name = sound.Name;
-        var key = HotkeyKeyboard.Text(sound.Hotkey.Vk, sound.Hotkey.Mods);
-        Caption = sound.Broken ? "Can't be played"
-            : SoundText.Join(SoundText.Length(sound.DurationMs), sound.HotkeyFailed ? $"{key} is taken" : key);
-        HasProblem = sound.HotkeyFailed && !sound.Broken;
+        IsBroken = sound.Broken;
+        IsKeyTaken = sound.HotkeyFailed && !sound.Broken;
+        Keys = sound.Broken || sound.Hotkey.IsEmpty ? [] : HotkeyKeyboard.Parts(sound.Hotkey.Vk, sound.Hotkey.Mods, HotkeyKeyboard.CurrentLayout);
+        // The engine only says that it cannot be played, not why.
+        Caption = sound.Broken ? "The file is missing or can't be read." : SoundText.Length(sound.DurationMs);
         UpdateGlyph();
     }
 
@@ -76,7 +83,8 @@ public sealed partial class SoundItem : ObservableObject
     {
         onlineState = state;
         if (Sound is not null || Online is null) return;
-        IsOwn = HasProblem = HasProgress = false;
+        IsOwn = IsBroken = IsKeyTaken = HasProgress = false;
+        Keys = [];
         Name = Online.Title.Length > 0 ? Online.Title : "Untitled sound";
         Caption = state == "failed" ? "Couldn't be downloaded"
             : SoundText.Join(SoundText.Length(Online.DurationMs), SoundText.Source(Online.Source), SoundText.License(Online.License));
@@ -91,7 +99,7 @@ public sealed partial class SoundItem : ObservableObject
     public bool IsPreviewing => Sound is null && onlineState is "previewing" or "loading";
 
     /// <summary>Read by screen readers.</summary>
-    public override string ToString() => SoundText.Join(Name, Caption);
+    public override string ToString() => SoundText.Join(Name, Caption, Keys.Count == 0 ? "" : $"hotkey {string.Join("+", Keys)}{(IsKeyTaken ? ", used by another program" : "")}");
 
-    private void UpdateGlyph() => Glyph = IsLoading ? "" : IsPlaying ? Stop : Sound?.Broken == true ? Warning : Play;
+    private void UpdateGlyph() => Glyph = IsLoading ? "" : IsPlaying ? Stop : IsBroken ? "" : Play;
 }

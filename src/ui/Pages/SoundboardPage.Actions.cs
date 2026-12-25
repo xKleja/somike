@@ -19,6 +19,16 @@ public sealed partial class SoundboardPage
     private static readonly string[] AudioFiles = [".mp3", ".wav", ".flac", ".m4a", ".aac", ".wma", ".ogg", ".oga", ".opus", ".mp4", ".webm"];
     private SoundItem? menuItem;
 
+    /// <summary>Development: what --dialog can open for a screenshot. No menus: they open their own window, on the desktop.</summary>
+    private void RegisterDialogs()
+    {
+        var open = Screenshot.Dialogs;
+        open["edit"] = () => _ = EditAsync(Items[1]);
+        open["remove"] = () => _ = RemoveAsync(Items[0]);
+        foreach (var query in new[] { "horn", "rain", "slow", "offline", "zzz" })
+            open["search-" + query] = () => FilterBox.Text = query;
+    }
+
     // ---- adding
 
     private async void OnAdd(object sender, RoutedEventArgs e)
@@ -59,6 +69,7 @@ public sealed partial class SoundboardPage
     private void OnPlay(object sender, ItemClickEventArgs e)
     {
         var item = (SoundItem)e.ClickedItem;
+        if (item.IsBroken) { ShowMenu((GridView)sender, item); return; }
         if (item.IsOwn) Engine.Send(item.IsPlaying ? "sb.stop" : "sb.play", new { id = item.Id });
         else Engine.Send("sb.preview", new { id = item.Online!.Id });
     }
@@ -89,6 +100,12 @@ public sealed partial class SoundboardPage
         if (menuItem is not null) SoundMenu.ShowAt(button, new FlyoutShowOptions { Placement = FlyoutPlacementMode.BottomEdgeAlignedRight });
     }
 
+    private void ShowMenu(GridView board, SoundItem item)
+    {
+        menuItem = item;
+        if (board.ContainerFromItem(item) is FrameworkElement tile) SoundMenu.ShowAt(tile, new FlyoutShowOptions { Placement = FlyoutPlacementMode.BottomEdgeAlignedLeft });
+    }
+
     private void OnContextRequested(UIElement sender, ContextRequestedEventArgs e)
     {
         var board = (GridView)sender;
@@ -105,7 +122,10 @@ public sealed partial class SoundboardPage
     {
         if (menuItem is null) return;
         var index = Items.IndexOf(menuItem);
-        TestItem.IsEnabled = menuItem.Sound?.Broken == false;
+        // Removing is what helps with a broken sound, so it comes first there.
+        var broken = menuItem.IsBroken;
+        RemoveBrokenItem.Visibility = RetryItem.Visibility = BrokenLine.Visibility = broken ? Visibility.Visible : Visibility.Collapsed;
+        TestItem.Visibility = RemoveLine.Visibility = RemoveItem.Visibility = broken ? Visibility.Collapsed : Visibility.Visible;
         MoveItem.IsEnabled = filter.Length == 0 && Items.Count > 1;
         MoveFirst.IsEnabled = MoveBack.IsEnabled = index > 0;
         MoveLast.IsEnabled = MoveForward.IsEnabled = index < Items.Count - 1;
@@ -128,6 +148,7 @@ public sealed partial class SoundboardPage
     }
 
     private void OnTest(object sender, RoutedEventArgs e) => Engine.Send("sb.test", new { id = menuItem!.Id });
+    private void OnRetry(object sender, RoutedEventArgs e) => Engine.Send("sb.play", new { id = menuItem!.Id });
     private async void OnEdit(object sender, RoutedEventArgs e) => await EditAsync(menuItem!);
     private async void OnRemove(object sender, RoutedEventArgs e) => await RemoveAsync(menuItem!);
     private void OnMoveFirst(object sender, RoutedEventArgs e) => Move(menuItem!, 0);
