@@ -57,8 +57,10 @@
                              Condition="'%(Extension)' == '.mui' and !$([System.String]::Copy('%(RelativePath)').StartsWith('en-us', StringComparison.OrdinalIgnoreCase))" />
       <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="$([System.String]::Copy('%(Filename)').Contains('WebView2'))" />
       <!-- The licence texts that THIRD-PARTY-NOTICES.md points to. -->
-      <ResolvedFileToPublish Include="%(ResolvedRuntimePack.PackageDirectory)\LICENSE.TXT" RelativePath="licenses\dotnet-license.txt" />
-      <ResolvedFileToPublish Include="%(ResolvedRuntimePack.PackageDirectory)\THIRD-PARTY-NOTICES.TXT" RelativePath="licenses\dotnet-notices.txt" />
+      <ResolvedFileToPublish Include="%(ResolvedRuntimePack.PackageDirectory)\LICENSE.TXT" Condition="'%(ResolvedRuntimePack.FrameworkName)' == 'Microsoft.NETCore.App'"
+                             RelativePath="licenses\dotnet-license.txt" />
+      <ResolvedFileToPublish Include="%(ResolvedRuntimePack.PackageDirectory)\THIRD-PARTY-NOTICES.TXT" Condition="'%(ResolvedRuntimePack.FrameworkName)' == 'Microsoft.NETCore.App'"
+                             RelativePath="licenses\dotnet-notices.txt" />
       <ResolvedFileToPublish Include="$(PkgMicrosoft_WindowsAppSDK_WinUI)\license.txt" RelativePath="licenses\windows-app-sdk-license.txt" />
       <ResolvedFileToPublish Include="$(PkgMicrosoft_WindowsAppSDK_WinUI)\NOTICE.txt" RelativePath="licenses\windows-app-sdk-notices.txt" />
     </ItemGroup>
