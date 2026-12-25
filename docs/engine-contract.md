@@ -33,7 +33,7 @@ only changes.
 { "view": "main|setup",
   "setup": { "busy": false, "message": "", "error": false },
   "mics": [{ "id": "", "name": "Microphone (fifine Microphone)", "isDefault": true, "installed": true }],
-  "micId": "", "micMutedInWindows": false,
+  "micId": "", "micMutedInWindows": false, "micMuteInDevice": true,
   "injector": { "installed": true, "enhancementsOff": false, "needsUpdate": false,
                 "micInUse": false, "notRunning": false, "effectPack": "" },
   "sources": [{ "id": "spotify.exe", "name": "Spotify", "iconKey": "spotify.exe",
@@ -47,8 +47,19 @@ only changes.
 counts for the app behind them. The last 8 apps the user chose stay listed with `running: false` while they are closed.
 `sourceId` is "" until something is chosen; it never becomes `system` by itself.
 
+`micMuteInDevice`: a mute in Windows silences the device itself, before Somike's effect, so an app that Somike sends
+should still be heard. `false`: Windows mutes in software, and whether that also silences what Somike sends is not known.
+
+`setup.result`: `ok` means that Windows opened the microphone with the new settings. After `failed` the microphone is as
+it was before, or runs without Somike; `message` says which, and when the PC has to be restarted. `message` is a whole
+text for the user in every case. `ok` can also ask for a restart: another audio service did not come back.
+
+`mic.state.test` keeps `noaccess` or `failed` while the engine tries again in the background (after 2, 5, 10, then every
+30 s).
+
 `notRunning`: an app records from the microphone, but Windows has not loaded Somike's effect. Windows Audio has to
-restart once; running `setup` again does that.
+restart once; running `setup` again does that. (An app that uses the microphone in exclusive mode looks the same:
+Windows runs no effects for it.)
 
 `effectPack` is non-empty when a Windows effect pack (e.g. Voice Clarity) is selected on the
 microphone and may keep Somike from running; `setup` switches it off and removing Somike brings

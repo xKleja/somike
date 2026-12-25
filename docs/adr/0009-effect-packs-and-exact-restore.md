@@ -27,18 +27,19 @@ endpoint effect that is Somike.
   by a driver, Windows or the user stays.
 - Repairs keep the originals of the first installation. After a driver update
   that removed Somike, an original survives if its value is still ours.
-- A new backup is complete before it replaces the old one. A fresh
-  installation that fails half-way is rolled back at once. If a value cannot
-  be restored, the others are, and the backup stays for another try.
+- A new backup is complete before it replaces the old one. If a value cannot
+  be restored, the others are, and the backup stays for another try. What
+  happens when setup fails is in [ADR 0010](0010-changing-a-microphone-safely.md).
 
 ## Not verified
 
-Unit tests cover this with a private registry hive. On real hardware nobody
-has confirmed yet that
+Unit tests cover this with a private registry hive. On one PC (fifine USB
+microphone with Voice Clarity selected and enhancements off) the effect loads
+and adds sound in default, communications and raw mode after setup. Nobody has
+confirmed yet that
 
 - deleting the value has the same effect as choosing "Device Default Effects",
   and that Windows does not select a pack again by itself (after an update,
   or when the microphone is plugged in again);
-- the endpoint effect loads on a microphone that had Voice Clarity;
 - Voice Clarity works again after Somike was removed and Windows Audio
   restarted.

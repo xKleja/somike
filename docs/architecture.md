@@ -35,8 +35,8 @@
 
 somike-apoctl.exe (elevated via UAC, one-time):
   deploy DLL to %ProgramFiles%\Somike, register COM/APO, create ring file
-  with DACL, edit FxProperties with backup, restart Audiosrv. Reports back
-  through a named pipe.
+  with DACL. Then stop Audiosrv, edit FxProperties with backup, start it and
+  try the microphone. Reports back through a named pipe.
 ```
 
 ## Modules
@@ -111,11 +111,24 @@ can be tested without hardware or administrator rights.
 | No voice settings published, or a write in progress | no voice processing, or the previous settings |
 | Microphone format the noise suppression can't handle (over 8 channels, unusual rate) | only that stage is skipped |
 | An older APO is still loaded after an update | it ignores the voice settings; the app notices missing levels and offers **Repair** |
+| Setup, repair or removal fails at any point | the settings are only written while Windows Audio is stopped, the microphone is opened once afterwards, and if that fails the way back is the same ([ADR 0010](adr/0010-changing-a-microphone-safely.md)) |
 | Ring runs dry | silence padding, re-prime to the target latency |
 | Consumer far behind (> 150 ms) | jump to the target latency (40 ms) |
 | Clock drift between source and microphone | proportional controller nudges the resampling ratio (max +-0.5 %) |
 | Garbage in shared memory | indices masked with compile-time constants, gains sanitised, output clamped and NaN-free |
 | Unsupported format | APO still locks and passes through (failing would count towards Windows disabling effects) |
+
+## What a muted microphone still sends
+
+Somike adds sound inside Windows, at the endpoint effect. What comes after that point can still silence it.
+
+| Who mutes | Is the sent app heard? |
+|---|---|
+| "Send my voice too" is off | Yes, while Somike sends. The effect itself turns the voice off |
+| Windows, and the device has a hardware mute (`micMuteInDevice`) | Expected: the device sends silence, the effect adds to it. Not measured yet |
+| Windows, in software | Not known: it is not documented whether Windows applies this before or after the effect |
+| A button on the microphone | Usually, if the microphone keeps running and sends silence. Not if it stops its stream or disconnects. Some buttons switch the mute in Windows instead: see above |
+| The call app or game | No. It gets the sound and does not pass it on. The same goes for push-to-talk that is not pressed |
 
 ## Extension points (roadmap)
 
