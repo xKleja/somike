@@ -12,8 +12,10 @@ add_library(somike_core STATIC
     src/mic_capture.cpp
     src/process_tree.cpp
     src/render_stream.cpp
+    src/report_pipe.cpp
     src/router.cpp
     src/settings.cpp
+    src/user_account.cpp
 )
 add_library(somike::core ALIAS somike_core)
 
@@ -33,6 +35,7 @@ target_link_libraries(somike_core
         ole32
         propsys
         shell32
+        wtsapi32
 )
 somike_configure_target(somike_core)
 

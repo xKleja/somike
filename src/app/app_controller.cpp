@@ -64,6 +64,7 @@ AppController::AppController(std::wstring settings_path, std::wstring soundboard
     RefreshMicrophones();
     RefreshSources();
     RefreshInjector();
+    outdated_ = core::InstallationOutdated();
     voice_.Apply(settings_.voice);
     if (source_id_.empty()) {
         // First run: preselect whatever is playing right now.
@@ -84,6 +85,7 @@ AppController::~AppController() {
 // periodic work
 // ---------------------------------------------------------------------------
 void AppController::Tick(std::uint64_t now_ms) {
+    router_.KeepAlive();
     const std::uint64_t factor = visible_ || live_requested_ ? 1 : kIdleFactor;
     if (now_ms >= next_mics_ms_) {
         RefreshMicrophones();
@@ -117,6 +119,7 @@ void AppController::RefreshNow() {
     RefreshMicrophones();
     RefreshSources();
     RefreshInjector();
+    outdated_ = core::InstallationOutdated();
     next_retry_ms_ = 0;
     UpdateRoute(::GetTickCount64());
 }
@@ -474,7 +477,7 @@ UiState AppController::BuildUiState() const {
     s.mic_id = U8(mic_id_);
     s.mic_muted_in_windows = mic_muted_;
     s.enhancements_off = installed && injector_.effects_disabled;
-    s.needs_update = installed && installer::NeedsUpgrade(injector_.install_state);
+    s.needs_update = installed && (outdated_ || installer::NeedsUpgrade(injector_.install_state));
     s.mic_in_use = injector_.apo_alive;
     s.effect_pack = U8(injector_.effect_pack);
 

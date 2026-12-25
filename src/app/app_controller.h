@@ -52,7 +52,7 @@ public:
     void Tick(std::uint64_t now_ms);
     // Nobody looks at the lists: enumerate apps and devices less often.
     void SetVisible(bool visible);
-    // Re-enumerate apps, microphones and the injector state right away.
+    // Re-enumerate apps, microphones and the installation right away.
     void RefreshNow();
 
     // --- user actions ------------------------------------------------------------
@@ -134,6 +134,7 @@ private:
     std::wstring mic_id_;
     bool mic_muted_ = false;
     core::InjectorStatus injector_{};
+    bool outdated_ = false;  // see core::InstallationOutdated()
 
     bool live_requested_ = false;
     LivePhase phase_ = LivePhase::Off;

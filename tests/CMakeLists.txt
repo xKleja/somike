@@ -20,8 +20,10 @@ add_executable(somike_tests
     app/voice_controller_test.cpp
     common/registry_codec_test.cpp
     core/audio_file_test.cpp
+    core/elevated_tool_test.cpp
     core/hotkey_test.cpp
     core/process_tree_test.cpp
+    core/router_test.cpp
     core/settings_test.cpp
     dsp/canonical_convert_test.cpp
     dsp/capture_effect_test.cpp
@@ -39,8 +41,10 @@ add_executable(somike_tests
     dsp/voice_settings_test.cpp
     engine/engine_abi_test.cpp
     engine/engine_imports_test.cpp
+    installer/endpoint_backup_test.cpp
     installer/endpoint_id_test.cpp
     installer/install_plan_test.cpp
+    installer/ring_access_test.cpp
     support/temp_folder.h
     support/test_region.h
 )
@@ -55,6 +59,7 @@ target_link_libraries(somike_tests PRIVATE
     somike::installer
     somike_app_core
     GTest::gtest_main
+    advapi32
 )
 somike_configure_target(somike_tests)
 somike_delay_load_media_foundation(somike_tests)

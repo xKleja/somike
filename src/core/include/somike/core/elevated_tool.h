@@ -15,12 +15,17 @@ struct ElevatedToolResult {
     std::string report;      // everything the tool printed (UTF-8)
 };
 
-// Directory containing the running executable.
-[[nodiscard]] std::wstring ExecutableDirectory();
+// Directory of the DLL or executable this code is linked into. The helper and
+// the APO are only ever taken from there.
+[[nodiscard]] std::wstring ModuleDirectory();
 
-// Runs somike-apoctl.exe (located next to the running executable) elevated
-// via UAC, waits for it and collects its report. Blocks: call from a worker
-// thread when used by a UI.
-[[nodiscard]] ElevatedToolResult RunApoCtlElevated(HWND owner, const std::vector<std::wstring>& arguments);
+// Pure. Quotes the arguments so that CommandLineToArgvW and the C runtime
+// split the line into exactly the same arguments again.
+[[nodiscard]] std::wstring BuildCommandLine(const std::vector<std::wstring>& arguments);
+
+// Runs the somike-apoctl.exe next to this module elevated via UAC, waits for
+// it and collects its report. Blocks for as long as the permission prompt is
+// open: call from a worker thread.
+[[nodiscard]] ElevatedToolResult RunApoCtlElevated(HWND owner, std::vector<std::wstring> arguments);
 
 }  // namespace somike::core

@@ -28,4 +28,9 @@ inline constexpr std::uint64_t kApoAliveThresholdMs = 2500;
 [[nodiscard]] InjectorStatus QueryInjectorStatus(
     const std::wstring& endpoint_id, const std::optional<dsp::ConsumerSnapshot>& consumer);
 
+// Somike is installed, but running setup again would improve it: the audio
+// effect is older than the one next to this module, or the shared ring still
+// has the open permissions of Somike 1.x.
+[[nodiscard]] bool InstallationOutdated();
+
 }  // namespace somike::core

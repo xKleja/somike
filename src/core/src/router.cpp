@@ -40,17 +40,22 @@ double NowMs() noexcept {
 
 }  // namespace
 
-Router::Router()
+Router::Router(std::uint64_t hang_timeout_ms)
     : schedule_(RingPumpConfig()),
+      controller_(hang_timeout_ms),
       pump_wake_(::CreateEventW(nullptr, FALSE, FALSE, nullptr)),
       pump_stop_(::CreateEventW(nullptr, TRUE, FALSE, nullptr)) {
     // The pump thread then never allocates.
     pump_mix_.reserve(RingPumpConfig().max_burst_frames * proto::kChannels);
+    KeepAlive();
 }
 
 Router::~Router() {
     Stop();
     StopPump();
+    if (session_open_) {
+        writer_.EndSession(::GetTickCount64());  // a sound was still playing
+    }
 }
 
 HRESULT Router::EnsureRing() {
@@ -75,6 +80,7 @@ HRESULT Router::EnsureRing() {
 
 HRESULT Router::Start(const RouteConfig& config) {
     std::scoped_lock lock(control_mutex_);
+    KeepAlive();
 
     capture_.Stop();
     frames_written_ = 0;
@@ -158,6 +164,7 @@ void Router::SetSoundSource(dsp::VoiceMixer* source) noexcept {
 
 HRESULT Router::KickSoundSource() {
     std::scoped_lock lock(control_mutex_);
+    KeepAlive();
     const HRESULT hr = EnsureRing();
     StartPump();
     {
@@ -203,8 +210,24 @@ void Router::EndSessionUnlessSounding(double now_ms) {
     }
 }
 
+bool Router::CheckController() {
+    const std::uint64_t now = ::GetTickCount64();
+    const bool alive = controller_.Alive(now);
+    if (alive == suspended_) {
+        suspended_ = !alive;
+        if (session_open_ && writer_.valid()) {
+            if (suspended_) {
+                writer_.EndSession(now);
+            } else {
+                writer_.BeginSession(now);
+            }
+        }
+    }
+    return alive;
+}
+
 void Router::WriteBlock(const float* frames, std::size_t count) {
-    if (writer_.valid()) {
+    if (writer_.valid() && CheckController()) {
         writer_.Write(frames, count, ::GetTickCount64());
     }
 }
@@ -343,7 +366,9 @@ void Router::OnAudio(const float* frames, std::size_t frame_count) noexcept {
 
 void Router::OnTick() noexcept {
     std::scoped_lock write(write_mutex_);
-    writer_.Heartbeat(::GetTickCount64());
+    if (CheckController()) {
+        writer_.Heartbeat(::GetTickCount64());
+    }
 }
 
 void Router::OnCaptureError(HRESULT hr) noexcept {

@@ -12,6 +12,7 @@
 #include "somike/common/mapped_file.h"
 #include "somike/common/unique_handle.h"
 #include "somike/core/loopback_capture.h"
+#include "somike/dsp/dead_man_switch.h"
 #include "somike/dsp/pump_scheduler.h"
 #include "somike/dsp/ring_writer.h"
 
@@ -48,10 +49,16 @@ struct RouterStatus {
 //     clock, so sounds reach the microphone even when no app is routed.
 // Gains are applied here, before the ring; the ring's own inject gain stays 1.
 //
-// Start/Stop/SetGains/SetSoundSource/KickSoundSource are thread-safe.
+// The controlling thread must call KeepAlive() regularly. If it stops doing so
+// (a hang), the session ends and the microphone is the plain microphone again,
+// until the next KeepAlive().
+//
+// All public methods are thread-safe.
 class Router final : private ICaptureSink {
 public:
-    Router();
+    static constexpr std::uint64_t kHangTimeoutMs = 5000;
+
+    explicit Router(std::uint64_t hang_timeout_ms = kHangTimeoutMs);
     ~Router();
     Router(const Router&) = delete;
     Router& operator=(const Router&) = delete;
@@ -61,6 +68,7 @@ public:
     [[nodiscard]] HRESULT Start(const RouteConfig& config);
     void Stop() noexcept;
     void SetGains(float inject_gain, bool mute_microphone) noexcept;
+    void KeepAlive() noexcept { controller_.KeepAlive(::GetTickCount64()); }
 
     // The soundboard. nullptr detaches; once this returns, the router no
     // longer touches the previous source, which may then be destroyed.
@@ -89,6 +97,9 @@ private:
     // The members below are guarded by write_mutex_.
     bool PumpOnce(double now_ms);  // returns true while it needs to keep ticking
     void WriteBlock(const float* frames, std::size_t count);
+    // Opens or ends the session as the controlling thread comes and goes.
+    // Returns whether audio may be written.
+    bool CheckController();
     void UpdateRingGains();
     void EndSessionUnlessSounding(double now_ms);
 
@@ -106,6 +117,8 @@ private:
     dsp::PumpScheduler schedule_;     // when the pump writes, and how much
     std::vector<float> capture_mix_;  // capture thread's block buffer
     std::vector<float> pump_mix_;     // pump thread's block buffer (capacity reserved)
+    dsp::DeadManSwitch controller_;
+    bool suspended_ = false;  // the controlling thread does not answer
     bool session_open_ = false;
     bool capture_running_ = false;
     float app_gain_ = 1.0f;
