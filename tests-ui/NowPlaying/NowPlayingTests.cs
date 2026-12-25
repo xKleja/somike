@@ -31,8 +31,9 @@ public class NowPlayingTests
         })
             Is(NowPlayingSession.Executable(id), exe, id);
         Is(NowPlayingSession.DisplayName("foobar2000.exe"), "Foobar2000", "name");
-        Is(NowPlayingSession.DisplayName(".exe"), "", "name");
-        Is(NowPlayingSession.DisplayName("{6D809377}"), "", "name");
+        Is(NowPlayingSession.DisplayName(".exe"), "Another app", "name");
+        Is(NowPlayingSession.DisplayName("{6D809377}"), "Another app", "name");
+        Is(NowPlayingSession.DisplayName("SomeCorp.CoolPlayer_8wekyb3d8bbwe!App"), "CoolPlayer", "name");
         Is(NowPlayingSession.Belongs("Chrome", ""), false, "none");
         Is(NowPlayingSession.Belongs("", ""), false, "none");
     }

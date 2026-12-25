@@ -1,5 +1,5 @@
 <UserControl x:Class="Somike.Pages.SetupMicPicker" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:engine="using:Somike.Engine" IsTabStop="False">
-  <ComboBox x:Name="Picker" MinWidth="200" MaxWidth="320" PlaceholderText="Choose a microphone"
+  <ComboBox x:Name="Picker" HorizontalAlignment="Stretch" PlaceholderText="Choose a microphone"
             AutomationProperties.Name="Microphone" SelectionChanged="OnSelected">
     <ComboBox.ItemTemplate>
       <DataTemplate x:DataType="engine:Mic"><TextBlock Text="{x:Bind Name}" TextTrimming="CharacterEllipsis"/></DataTemplate>

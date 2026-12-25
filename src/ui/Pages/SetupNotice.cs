@@ -13,26 +13,26 @@ public sealed record SetupNotice(InfoBarSeverity Severity, string Title, string 
     public static SetupNotice? For(EngineState s, SetupResult? last)
     {
         if (s.View == "setup") return null;
-        if (s.Setup.Busy) return new(InfoBarSeverity.Informational, "Repairing the microphone", s.Setup.Message);
+        if (s.Setup.Busy) return new(InfoBarSeverity.Informational, "Repairing Somike on this microphone", s.Setup.Message);
         if (last?.Outcome == "refused")
             return new(InfoBarSeverity.Warning, SetupText.DriverEffectTitle,
                 SetupText.DriverEffect,
-                NoticeAction.UseDriverEffect, "Run after it");
+                NoticeAction.UseDriverEffect, SetupText.DriverEffectButton);
         if (last?.Outcome == "failed" || (last is null && s.Setup.Error))
             return new(InfoBarSeverity.Error, "The repair did not work",
                 SetupText.Sentence(last?.Message is { Length: > 0 } text ? text : s.Setup.Message), NoticeAction.Repair, "Try again");
         if (s.Injector.EnhancementsOff)
-            return new(InfoBarSeverity.Warning, "Windows switched off effects for this microphone",
-                "Until this is repaired, others hear only your plain voice.", NoticeAction.Repair, "Repair");
+            return new(InfoBarSeverity.Warning, "Windows switched off audio enhancements for this microphone",
+                "Somike can't send anything until this is repaired.", NoticeAction.Repair, "Repair");
         if (s.Injector.NeedsUpdate)
-            return new(InfoBarSeverity.Warning, "The microphone connection is out of date",
+            return new(InfoBarSeverity.Warning, "Somike is out of date on this microphone",
                 "Some calls and games may not hear the app until this is repaired.", NoticeAction.Repair, "Repair");
         if (s.Injector.EffectPack.Length > 0)
             return new(InfoBarSeverity.Warning, $"{s.Injector.EffectPack} is on for this microphone",
-                "It may keep Somike from working. Repairing switches it off.", NoticeAction.Repair, "Repair");
+                "It may keep Somike from sending. Repairing switches it off.", NoticeAction.Repair, "Repair");
         if (s.MicMutedInWindows)
             return new(InfoBarSeverity.Warning, "Your microphone is muted in Windows",
-                "Others can't hear your voice. App sound still gets through.", NoticeAction.SoundSettings, "Sound settings");
+                "Others can't hear your voice. Somike can still send an app.", NoticeAction.SoundSettings, "Sound settings");
         return null;
     }
 }

@@ -40,14 +40,19 @@ public static class NowPlayingSession
 
     public static bool IsBrowser(string id) => Browsers.Contains(Executable(id));
 
-    /// <summary>A name to show, or "" when the id says nothing useful.</summary>
+    /// <summary>A name to show. "SomeCorp.CoolPlayer_hash!App" is CoolPlayer; ids that say nothing are "Another app".</summary>
     public static string DisplayName(string id)
     {
         var executable = Executable(id);
-        if (executable.Length == 0) return "";
+        if (executable.Length == 0)
+        {
+            var end = id.IndexOf('_');
+            var package = end > 0 && id.Contains('!') ? id[(id.LastIndexOf('.', end) + 1)..end] : "";
+            return package.Length > 0 && package.All(char.IsLetter) ? package : "Another app";
+        }
         if (Known.FirstOrDefault(k => k.Executable == executable).Name is { } name) return name;
         var stem = executable[..^4];
-        return stem.Length == 0 ? "" : char.ToUpperInvariant(stem[0]) + stem[1..];
+        return stem.Length == 0 ? "Another app" : char.ToUpperInvariant(stem[0]) + stem[1..];
     }
 
     // "Chrome", "Chrome.Profile1" and "Brave._crx_x", but not "ChromeTools".

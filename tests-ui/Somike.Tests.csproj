@@ -11,7 +11,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="MSTest" Version="4.5.3" />
-    <Compile Include="..\src\ui\Controls\HotkeyRules.cs;..\src\ui\Controls\HotkeyKeyboard.cs;..\src\ui\Controls\HotkeyCapture.cs;..\src\ui\Services\ReleaseInfo.cs;..\src\ui\Pages\SoundText.cs;..\src\ui\Services\NowPlayingSession.cs;..\src\ui\Services\NowPlayingMatch.cs"
+    <Compile Include="..\src\ui\Controls\HotkeyRules.cs;..\src\ui\Controls\HotkeyKeyboard.cs;..\src\ui\Controls\HotkeyCapture.cs;..\src\ui\Services\ReleaseInfo.cs;..\src\ui\Pages\SoundText.cs;..\src\ui\Services\NowPlayingSession.cs;..\src\ui\Services\NowPlayingMatch.cs;..\src\ui\Services\StatusText.cs;..\src\ui\Engine\Messages.cs"
              Link="Ui\%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>
