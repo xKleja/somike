@@ -1,6 +1,5 @@
 using System;
 using Microsoft.UI.Dispatching;
-using Somike.Engine;
 using Somike.Services;
 
 namespace Somike.Tray;
@@ -11,7 +10,6 @@ internal sealed class TrayController : IDisposable
     private const uint Callback = Native.WM_APP + 1;
     private readonly uint taskbarCreated = Native.RegisterWindowMessage("TaskbarCreated");
     private readonly SingleInstance host;
-    private readonly EngineClient engine;
     private readonly DispatcherQueueTimer retry, click;
     private readonly TrayIcon icon;
     private FlyoutWindow? flyout;
@@ -19,12 +17,12 @@ internal sealed class TrayController : IDisposable
     private int attempts;
     private (int X, int Y) pointer;
 
-    public TrayController(SingleInstance host, EngineClient engine, DispatcherQueue dispatcher)
+    public TrayController(SingleInstance host, DispatcherQueue dispatcher)
     {
-        (this.host, this.engine) = (host, engine);
+        this.host = host;
         icon = new TrayIcon(host.Window.Handle, Callback);
         Notifications.Presenter = icon.Notify;
-        engine.StateChanged += Refresh;
+        StatusFeed.Current.Changed += Refresh;
         // Theme and scale changes arrive before the taskbar has finished applying them, and at sign-in the taskbar
         // may not exist yet: look again shortly after.
         retry = dispatcher.CreateTimer();
@@ -51,7 +49,7 @@ internal sealed class TrayController : IDisposable
 
     public void Dispose()
     {
-        engine.StateChanged -= Refresh;
+        StatusFeed.Current.Changed -= Refresh;
         retry.Stop();
         click.Stop();
         Notifications.Presenter = null;
@@ -63,7 +61,7 @@ internal sealed class TrayController : IDisposable
     private void Refresh()
     {
         if (App.Current.Options.Hidden) return;
-        var status = Status.Of(engine.State);
+        var status = Status.Of(StatusFeed.Current.State);
         icon.Show(status.Icon, status.Tooltip);
     }
 

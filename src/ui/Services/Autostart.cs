@@ -9,6 +9,10 @@ namespace Somike.Services;
 public static class Autostart
 {
     private const string Name = "Somike";
+    // Demo runs keep the setting here and never touch the user's real entry.
+    private static bool demo;
+    private static bool IsDemo => App.Current?.Options.Demo is not null;
+
     private static string root = @"Software\Microsoft\Windows\CurrentVersion";
 
     private static string RunKey => root + @"\Run";
@@ -20,6 +24,7 @@ public static class Autostart
     {
         get
         {
+            if (IsDemo) return demo;
             using var run = Registry.CurrentUser.OpenSubKey(RunKey);
             return string.Equals(run?.GetValue(Name) as string, Command, StringComparison.OrdinalIgnoreCase) && !IsBlockedByUser;
         }
@@ -30,6 +35,7 @@ public static class Autostart
     {
         get
         {
+            if (IsDemo) return false;
             using var approved = Registry.CurrentUser.OpenSubKey(ApprovedKey);
             // Task Manager writes an odd first byte for "disabled".
             return approved?.GetValue(Name) is byte[] { Length: > 0 } data && (data[0] & 1) == 1;
@@ -42,6 +48,7 @@ public static class Autostart
     /// </summary>
     public static bool TrySet(bool enabled)
     {
+        if (IsDemo) { demo = enabled; return true; }
         try
         {
             using var run = Registry.CurrentUser.CreateSubKey(RunKey);

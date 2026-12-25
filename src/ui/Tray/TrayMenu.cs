@@ -1,4 +1,5 @@
 using System;
+using Somike.Services;
 
 namespace Somike.Tray;
 
@@ -11,7 +12,7 @@ internal static class TrayMenu
     {
         var app = App.Current;
         var engine = app.Engine;
-        var state = engine.State;
+        var state = StatusFeed.Current.State;
         var apps = state.Sources;
         var menu = Native.CreatePopupMenu();
         try

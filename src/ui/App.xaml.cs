@@ -78,7 +78,7 @@ public partial class App : Application
         if (Options.Screenshot is { } file) { Capture(file); return; }
 
         autoStop = new AutoStop(Engine, Preferences, dispatcher);
-        tray = new TrayController(instance!, Engine, dispatcher);
+        tray = new TrayController(instance!, dispatcher);
         WatchForUpdates(dispatcher);
         if (Options.TrayCheck is { } report) { CheckTray(report); return; }
         if (Options.Live) Engine.Send("setLive", new { value = true });
@@ -192,7 +192,7 @@ public partial class App : Application
     {
         await Task.Delay(1000);
         var found = tray!.Icon.TryGetRect(out var r);
-        File.WriteAllText(file, $"added={tray.Icon.IsAdded} rect={found} {r.Left},{r.Top} {r.Width}x{r.Height} iconSize={TrayImage.Size} color={TrayImage.Color:X8} {Status.Of(Engine.State)}");
+        File.WriteAllText(file, $"added={tray.Icon.IsAdded} rect={found} {r.Left},{r.Top} {r.Width}x{r.Height} iconSize={TrayImage.Size} color={TrayImage.Color:X8} {Status.Of(StatusFeed.Current.State)}");
         Quit();
     }
 
