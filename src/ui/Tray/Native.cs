@@ -141,6 +141,24 @@ internal static unsafe partial class Native
     [LibraryImport("user32", EntryPoint = "MessageBoxW", StringMarshalling = StringMarshalling.Utf16)] public static partial int MessageBox(nint owner, string text, string caption, uint type);
 
     /// <summary>
+    /// Adds or removes the taskbar button of a window that is open. The taskbar looks at the window style only when a
+    /// window appears; ITaskbarList saves hiding and showing it, which would flicker.
+    /// </summary>
+    public static void SetTaskbarButton(nint window, bool on)
+    {
+        const uint inProcess = 1;
+        Guid taskbarList = new("56FDF344-FD6D-11D0-958A-006097C9A090"), id = new("56FDF342-FD6D-11D0-958A-006097C9A090");
+        if (CoCreateInstance(taskbarList, 0, inProcess, id, out var list) != 0) return;
+        // IUnknown has three methods, then HrInit, AddTab, DeleteTab.
+        var methods = *(nint**)list;
+        if (((delegate* unmanaged[Stdcall]<nint, int>)methods[3])(list) == 0)
+            _ = ((delegate* unmanaged[Stdcall]<nint, nint, int>)methods[on ? 4 : 5])(list, window);
+        _ = ((delegate* unmanaged[Stdcall]<nint, uint>)methods[2])(list);
+    }
+
+    [LibraryImport("ole32")] private static partial int CoCreateInstance(in Guid type, nint outer, uint context, in Guid id, out nint instance);
+
+    /// <summary>
     /// Lets classic menus follow the dark theme. uxtheme exports this by number only (1903 and later); without it
     /// the menu is simply light.
     /// </summary>

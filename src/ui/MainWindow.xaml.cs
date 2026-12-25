@@ -85,8 +85,10 @@ public sealed partial class MainWindow : Window
     private void ApplyTaskbar()
     {
         var shown = App.Current.Preferences.ShowInTaskbar && !App.Current.Options.IsUnattended;
+        var window = WinRT.Interop.WindowNative.GetWindowHandle(this);
         AppWindow.IsShownInSwitchers = shown;
-        Native.SetToolWindow(WinRT.Interop.WindowNative.GetWindowHandle(this), !shown);
+        Native.SetToolWindow(window, !shown);
+        if (AppWindow.IsVisible) Native.SetTaskbarButton(window, shown);
     }
 
     /// <summary>Without a taskbar button a minimised window could not be found again; the tray is its place then.</summary>
