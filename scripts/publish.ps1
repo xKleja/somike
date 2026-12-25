@@ -78,6 +78,7 @@ Copy-Item "$root\LICENSE" "$payload\LICENSE.txt"
 # Somike.pri holds the compiled pages: without it the app closes at once.
 $required = $engineFiles + @('Somike.exe', 'Somike.dll', 'Somike.pri', 'coreclr.dll', 'hostfxr.dll', 'Microsoft.ui.xaml.dll',
     'Microsoft.UI.Xaml.Controls.dll', 'Microsoft.WindowsAppRuntime.dll', 'en-us\Microsoft.ui.xaml.dll.mui',
+    'licenses\dotnet-license.txt', 'licenses\dotnet-notices.txt', 'licenses\windows-app-sdk-license.txt', 'licenses\windows-app-sdk-notices.txt',
     'README.md', 'CHANGELOG.md', 'LICENSE.txt', 'THIRD-PARTY-NOTICES.md')
 $missing = @($required | Where-Object { -not (Test-Path "$payload\$_") })
 Stop-Unless ($missing.Count -eq 0) "Not in the payload: $($missing -join ', ')"
