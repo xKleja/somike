@@ -1,0 +1,46 @@
+<UserControl x:Class="Somike.Pages.SetupView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:tk="using:CommunityToolkit.WinUI.Controls" xmlns:pages="using:Somike.Pages" IsTabStop="False">
+  <Grid>
+    <StackPanel Visibility="{x:Bind Show(HasMic), Mode=OneWay}" Spacing="4">
+      <TextBlock TextWrapping="Wrap" Margin="0,0,0,12" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                 Text="Somike plays an app's sound through your microphone, so people in calls and games hear it too. It needs to be set up once for each microphone."/>
+      <tk:SettingsCard Header="Microphone" Description="Choose the same one in your call or game.">
+        <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE720;"/></tk:SettingsCard.HeaderIcon>
+        <pages:SetupMicPicker/>
+      </tk:SettingsCard>
+
+      <TextBlock Text="What happens" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,20,0,4" AutomationProperties.HeadingLevel="Level2"/>
+      <tk:SettingsCard Header="Windows asks for permission once" Description="{x:Bind pages:SetupText.Permission(Check), Mode=OneWay}">
+        <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xEA18;"/></tk:SettingsCard.HeaderIcon>
+      </tk:SettingsCard>
+      <tk:SettingsCard Header="Sound pauses for a moment" Description="{x:Bind pages:SetupText.Interrupted(Check), Mode=OneWay}">
+        <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE769;"/></tk:SettingsCard.HeaderIcon>
+      </tk:SettingsCard>
+      <tk:SettingsCard Header="Close games first" Description="{x:Bind pages:SetupText.AntiCheat}">
+        <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE7FC;"/></tk:SettingsCard.HeaderIcon>
+      </tk:SettingsCard>
+      <tk:SettingsCard Header="You can undo everything" Description="Removing Somike in its settings puts the microphone back as it was.">
+        <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE7A7;"/></tk:SettingsCard.HeaderIcon>
+      </tk:SettingsCard>
+
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16" Margin="0,16,0,8" MinHeight="40">
+        <Button x:Name="StartButton" Content="Set up" MinWidth="120" Style="{StaticResource AccentButtonStyle}" Click="OnStart"/>
+        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="6" Visibility="{x:Bind Show(Busy), Mode=OneWay}">
+          <TextBlock x:Name="BusyText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+          <ProgressBar IsIndeterminate="{x:Bind Busy, Mode=OneWay}" MaxWidth="320" HorizontalAlignment="Stretch" AutomationProperties.Name="Setting up"/>
+        </StackPanel>
+      </Grid>
+      <!-- Below the button, so it never moves anything the user is about to click. -->
+      <InfoBar x:Name="Result" IsOpen="False" IsClosable="False">
+        <InfoBar.ActionButton><Button x:Name="DriverEffectButton" Content="Run after it" Click="OnUseDriverEffect"/></InfoBar.ActionButton>
+      </InfoBar>
+    </StackPanel>
+
+    <StackPanel Visibility="{x:Bind Show(NoMic), Mode=OneWay}" HorizontalAlignment="Center" Margin="0,96,0,0" Spacing="8">
+      <FontIcon Glyph="&#xE720;" FontSize="40" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="0,0,0,8"/>
+      <TextBlock Text="No microphone found" Style="{StaticResource SubtitleTextBlockStyle}" HorizontalAlignment="Center"/>
+      <TextBlock Text="Plug one in and it appears here." Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Center" TextWrapping="Wrap"/>
+      <HyperlinkButton Content="Sound settings" NavigateUri="ms-settings:sound" HorizontalAlignment="Center"/>
+    </StackPanel>
+  </Grid>
+</UserControl>

@@ -10,6 +10,8 @@ namespace Somike.Engine;
 /// <summary>
 /// Fake engine for UI work and screenshots (--demo). Never touches audio, the registry or the network.
 /// Scenarios: main, live, waiting, error, setup, busy, effectpack, nomic, empty, playing.
+/// Home and setup: voicechat, system, replace, nosource, noapps, longnames, enhancements, update, muted, repairing, repairfailed,
+/// driver, cancelled, failed, refused. My mic: voice, noaccess, micfailed, effectmissing.
 /// </summary>
 public sealed class DemoEngine : IEngine
 {
@@ -70,6 +72,7 @@ public sealed class DemoEngine : IEngine
             }).ToArray(),
         };
         if (scenario == "playing") playing = new() { Playing = [new("s1", 900, 2350)] };
+        Configure(scenario);
         timer = new Timer(_ => Tick(), null, 50, 50);
     }
 
@@ -84,9 +87,9 @@ public sealed class DemoEngine : IEngine
             void Edit(Func<Sound, Sound> f) => library = library with { Sounds = library.Sounds.Select(s => s.Id == S("id") ? f(s) : s).ToArray() };
             switch (S("cmd"))
             {
-                case "ready": ready = true; break;
+                case "ready": ready = true; Emit(new { type = "icons", icons = Icons }); break;
                 case "ui.visible": visible = B("value"); return;
-                case "mic.visible": micVisible = B("value"); voice = voice with { Test = micVisible ? "running" : "off" }; break;
+                case "mic.visible": micVisible = B("value"); voice = voice with { Test = micVisible ? micTest : "off", Monitor = false }; break;
                 case "selectSource": state = state with { SourceId = S("id") }; break;
                 case "selectMic": state = state with { MicId = S("id") }; break;
                 case "setLive": state = state with { Live = B("value") ? new(true, "live") : new() }; break;
@@ -139,6 +142,61 @@ public sealed class DemoEngine : IEngine
         }
     }
 
+    // Plain shapes instead of trademarks. Call of Duty has none: the interface shows its own symbol.
+    private static readonly Dictionary<string, string> Icons = new()
+    {
+        ["spotify.exe"] = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAABhklEQVR42u2bPY7DIBBGfQParVach3pvkCu49TV8BVq3Lmk5h69AabFEGkvWCmdNTBJgvuI1URJ7HubHMNN9zz8dZzoIeP1FREAFhoAO2MAScIGVcPSZpe8M9BtRqwAZ6AMm4C9i6L9kDQLurTZlCPqIia5RnACVqbVTngpVggBJfdZ/CH21a1wJ/kaDl/8wju7lrQLGAgL/y/gOAfdpaS4w+I05depMCf6L5mlfOJbuNasAUUnwewkip4C5ouD33SGLgLHC4E8PjGemOl85t2cFyELm+RzrBPmMAN1A8PsVY5IA1VDwGypFgGlQgDkroMXWP3wKYgKmhgVM/wmQDQe/IR8J6BkI6B8JMAwEmCMBgkHwGyImQDESoGICBkYChpgAzUiAjgmwjATYmICFkYAlJsAxEuBiAlZGAlYIQBfAIIhpEAshLIXxMoTXYWyIYEsMm6LYFsfBCI7GcDiK43EkSCBFBklSSJNDoiRSZZEsjXR5FEygZAZFUyibQ+EkSmdRPM2HXxH1sWCOk+FHAAAAAElFTkSuQmCC",
+        ["chrome.exe"] = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAB1UlEQVR42u2bO46DMBCGuQHtlj7Llj4BfS5AQUu5Uk5AS0lLS0lLsacgN1hKxE6kiYQiJ+ExdmzyF3+DSOz5jGf8mIm+f/6iT1YEAPYbiUmalJMqUkfqSQNpZA38rON3cv5NHCoARcpILWnaqZb/S4UA4DpqtYDRj1RzG94B0EKjvear0D4AUDxnpzep2js19hh/Yuc1vVkD98UpgMIDw+9VuABwDUuNh8bf1KwNnWuM/+I4PXmujvsqCiAOxPg5hFgSQBOQ8fPpIAKgCND4xY5xSaibAtdpKwDlSZyXWCeoLQCqAxg/XzGuAqAPZPxNeg2A9oAA2qUAjjj6D78CE4D6wADqVwCUg05cSCUpJSWslJ9dHLSvngHILDb8y8a+Wnsk/K6tfmTPANhyfucNW9WzC2d4v+Gx0WC649AltdSn2ARAezLyLr4EbQKQW5jzUoeu0j4hNwGQXvomggASW0vjeSOdcKiTvnOQDJGdCUAv2EBpAUAp2L/eBGDwxPO7iAiDCcDo6fy34QdGAMAUgBNEGMRCCEthbIawHcaBCI7EcCiKY3FcjOBqDJejuB5HggRSZJAkhTQ5JEoiVRbJ0kiXR8EESmZQNIWyORROonQWxdOfo3+eHkzw/pNfnAAAAABJRU5ErkJggg==",
+        ["discord.exe"] = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAA7UlEQVR42u3bsQ2DMBCFYU9zM2UBL+F5PIUH8gCpLRFHAgmluDgohfH7i9chxH0YqnfhEZ9BOQEAAIYvtp7UU3pqT+vZJknbn6nsz2j/BHjfLE807GjyCMS34eNkb/rKyYhXAdKNB/9M+hUgLjT8kTgKYDc/9t7nYCMAecHhzz9GF8AWHv6IeQBJACB5AEUAoHgAVQCgegBNAKB5AJtIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHQB5Csy8iUp+ZqcfFFSviorX5amLs/CBCszLE2xNsfiJKuzAMjkBbcZju6Xu++lAAAAAElFTkSuQmCC",
+    };
+    private string micTest = "running";
+    private bool effectMissing;
+    private object? result;
+
+    /// <summary>States that differ from "main" in one thing.</summary>
+    private void Configure(string scenario)
+    {
+        // A screenshot is taken before anything reports the window as visible.
+        visible = state.Live.Phase == "live" || scenario is "voicechat" or "system" or "replace" or "longnames" or "muted";
+        void Source(string id) => state = state with { SourceId = id, Live = new(true, "live") };
+        void Problem(Injector injector) => state = state with { Injector = injector };
+        void Outcome(string outcome, string message = "") => result = new { type = "setup.result", action = "install", outcome, message };
+        state = state with { Injector = state.Injector with { MicInUse = state.Live.On } };
+        switch (scenario)
+        {
+            case "waiting":
+                state = state with { SourceId = "vlc.exe", Sources = [new("vlc.exe", "VLC media player", "vlc.exe"), .. state.Sources] };
+                break;
+            case "voicechat": Source("discord.exe"); break;
+            case "system": Source("system"); break;
+            case "replace": Source("spotify.exe"); state = state with { MuteMic = true, Gain = 1.4, Injector = new(true, MicInUse: true) }; break;
+            case "nosource": state = state with { SourceId = "" }; break;
+            case "noapps": state = state with { SourceId = "", Sources = [state.Sources[^1]] }; break;
+            case "longnames":
+                state = state with
+                {
+                    Mics = [new("mic-1", "Microphone Array (Intel Smart Sound Technology for Digital Microphones)", true)],
+                    Sources = [new("long.exe", "Microsoft Visual Studio Installer Projects and Extensions Preview", "", true, true), .. state.Sources],
+                };
+                Source("long.exe");
+                break;
+            case "enhancements": Problem(new(true, EnhancementsOff: true)); break;
+            case "update": Problem(new(true, NeedsUpdate: true)); break;
+            case "muted": Source("spotify.exe"); state = state with { MicMutedInWindows = true, Injector = new(true, MicInUse: true) }; break;
+            case "repairing": Problem(new(true, EnhancementsOff: true)); state = state with { Setup = new(true, "Allow the Windows prompt. Sound pauses for a moment.") }; break;
+            case "repairfailed": Problem(new(true, EnhancementsOff: true)); Outcome("failed", "Windows Audio did not start again"); break;
+            case "driver": Outcome("refused"); break;
+            case "cancelled" or "failed" or "refused":
+                state = state with { View = "setup", Injector = new() };
+                Outcome(scenario, scenario == "failed" ? "Windows Audio did not start again" : "");
+                break;
+            case "voice": voice = voice with { Settings = new(4, true, true, 0.9, true, -38, true) }; break;
+            case "noaccess": micTest = "noaccess"; break;
+            case "micfailed": micTest = "failed"; break;
+            case "effectmissing": effectMissing = true; break;
+        }
+    }
+
     public void Dispose() { timer.Dispose(); ready = false; }
 
     private void PushAll()
@@ -156,9 +214,10 @@ public sealed class DemoEngine : IEngine
         {
             if (!ready) return;
             t += 0.05;
+            if (result is not null && t > 0.3) { Emit(result); result = null; }
             var wave = 0.45 + 0.3 * Math.Sin(t * 3.1) + 0.15 * Math.Sin(t * 11);
             if (visible && state.Live.Phase == "live") Emit(new { type = "level", value = wave });
-            if (micVisible) Emit(new { type = "mic.meter", live = true, effect = true, effectMissing = false, level = -40 + wave * 30, output = -38 + wave * 28, reduction = wave * 4, speech = 0.9, gateOpen = true, suppressing = voice.Settings.NoiseSuppression });
+            if (micVisible && micTest == "running") Emit(new { type = "mic.meter", live = true, effect = !effectMissing, effectMissing, level = -40 + wave * 30, output = -38 + wave * 28, reduction = wave * 4, speech = 0.9, gateOpen = true, suppressing = voice.Settings.NoiseSuppression });
         }
     }
 

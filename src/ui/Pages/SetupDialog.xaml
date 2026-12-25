@@ -1,0 +1,12 @@
+<ContentDialog x:Class="Somike.Pages.SetupDialog" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+               xmlns:pages="using:Somike.Pages" Style="{StaticResource DefaultContentDialogStyle}"
+               Title="Repair the microphone connection" PrimaryButtonText="Repair" CloseButtonText="Cancel" DefaultButton="Primary">
+  <ScrollViewer>
+    <StackPanel Spacing="12">
+      <TextBlock TextWrapping="Wrap" Text="Windows asks for permission, then sound pauses for a moment."/>
+      <TextBlock TextWrapping="Wrap" Text="{x:Bind pages:SetupText.Interrupted(Check), Mode=OneWay}"/>
+      <TextBlock TextWrapping="Wrap" Text="{x:Bind pages:SetupText.Changes(Check), Mode=OneWay}" Visibility="{x:Bind HasChanges(Check), Mode=OneWay}"/>
+      <TextBlock TextWrapping="Wrap"><Run Text="Close games first."/> <Run Text="{x:Bind pages:SetupText.AntiCheat}"/></TextBlock>
+    </StackPanel>
+  </ScrollViewer>
+</ContentDialog>

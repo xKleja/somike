@@ -1,5 +1,35 @@
-<UserControl x:Class="Somike.Controls.NowPlayingCard" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-  <Border Height="72" Padding="12" CornerRadius="{StaticResource ControlCornerRadius}" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
-    <TextBlock Text="Now playing (placeholder)" VerticalAlignment="Center"/>
-  </Border>
+<UserControl x:Class="Somike.Controls.NowPlayingCard" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Somike.Controls" IsTabStop="False" Visibility="Collapsed" AutomationProperties.Name="Now playing">
+  <!-- Fixed rows: another song never changes the height. -->
+  <Grid Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
+        CornerRadius="{ThemeResource ControlCornerRadius}" Padding="12,12,12,4" ColumnDefinitions="Auto,*" RowDefinitions="Auto,32" ColumnSpacing="12" RowSpacing="4">
+    <Grid Width="80" Height="80" VerticalAlignment="Top" CornerRadius="{ThemeResource ControlCornerRadius}" Background="{ThemeResource ControlAltFillColorTertiaryBrush}" AutomationProperties.AccessibilityView="Raw">
+      <FontIcon Glyph="&#xE8D6;" FontSize="28" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+      <Image x:Name="CoverA" Stretch="UniformToFill" Opacity="0"><Image.OpacityTransition><ScalarTransition Duration="0:0:0.17"/></Image.OpacityTransition></Image>
+      <Image x:Name="CoverB" Stretch="UniformToFill" Opacity="0"><Image.OpacityTransition><ScalarTransition Duration="0:0:0.17"/></Image.OpacityTransition></Image>
+    </Grid>
+    <Grid Grid.Column="1" RowDefinitions="Auto,Auto,*" MinHeight="80">
+      <TextBlock x:Name="TitleText" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" IsTextTrimmedChanged="OnTrimmed"/>
+      <TextBlock x:Name="ArtistText" Grid.Row="1" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                 Foreground="{ThemeResource TextFillColorSecondaryBrush}" IsTextTrimmedChanged="OnTrimmed"/>
+      <Grid Grid.Row="2" ColumnDefinitions="Auto,Auto,Auto,*" ColumnSpacing="4" Margin="-8,0,0,0" VerticalAlignment="Bottom">
+        <Button x:Name="PreviousButton" Style="{StaticResource SubtleButtonStyle}" Width="36" Height="36" Padding="0" Click="OnPrevious" AutomationProperties.Name="Previous track" ToolTipService.ToolTip="Previous">
+          <FontIcon Glyph="&#xE892;" FontSize="16"/>
+        </Button>
+        <Button x:Name="PlayButton" Grid.Column="1" Style="{StaticResource SubtleButtonStyle}" Width="36" Height="36" Padding="0" Click="OnPlayPause">
+          <FontIcon x:Name="PlayGlyph" FontSize="16"/>
+        </Button>
+        <Button x:Name="NextButton" Grid.Column="2" Style="{StaticResource SubtleButtonStyle}" Width="36" Height="36" Padding="0" Click="OnNext" AutomationProperties.Name="Next track" ToolTipService.ToolTip="Next">
+          <FontIcon Glyph="&#xE893;" FontSize="16"/>
+        </Button>
+        <TextBlock x:Name="AppText" Grid.Column="3" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                   HorizontalAlignment="Right" VerticalAlignment="Center" IsTextTrimmedChanged="OnTrimmed"/>
+      </Grid>
+    </Grid>
+    <controls:LevelSlider x:Name="Seek" Grid.Row="1" Grid.ColumnSpan="2" SendWhileDragging="False" SmallChange="5" LargeChange="15" StepFrequency="1" VerticalAlignment="Center"
+                          UserChanged="OnSeek" AutomationProperties.Name="Position in the track">
+      <controls:LevelSlider.ThumbToolTipValueConverter><controls:LevelFormat Unit="s"/></controls:LevelSlider.ThumbToolTipValueConverter>
+    </controls:LevelSlider>
+    <ProgressBar x:Name="Progress" Grid.Row="1" Grid.ColumnSpan="2" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw"/>
+  </Grid>
 </UserControl>
