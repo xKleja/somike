@@ -22,4 +22,9 @@ struct AudioSource {
 // The calling thread must have COM initialised.
 [[nodiscard]] std::vector<AudioSource> EnumerateAudioSources();
 
+// The same for microphones: processes with a session on any active capture
+// endpoint. `active` means the process is recording right now. Read-only: no
+// microphone is opened.
+[[nodiscard]] std::vector<AudioSource> EnumerateMicrophoneUsers();
+
 }  // namespace somike::core

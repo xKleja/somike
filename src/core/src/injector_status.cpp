@@ -15,6 +15,7 @@ InjectorStatus QueryInjectorStatus(const std::wstring& endpoint_id,
         const installer::FxSnapshot snapshot = installer::ReadFxSnapshot(*id);
         status.install_state = installer::QueryInstallState(snapshot);
         status.effects_disabled = snapshot.EffectsDisabled();
+        status.effect_pack = installer::EffectPackName(snapshot);
     }
 
     if (consumer) {

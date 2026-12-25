@@ -62,9 +62,7 @@ void CollectSessions(IMMDevice* device, DWORD own_pid, std::map<DWORD, AudioSour
     }
 }
 
-}  // namespace
-
-std::vector<AudioSource> EnumerateAudioSources() {
+std::vector<AudioSource> EnumerateSessions(EDataFlow flow) {
     std::map<DWORD, AudioSource> by_pid;
 
     ComPtr<IMMDeviceEnumerator> enumerator;
@@ -73,7 +71,7 @@ std::vector<AudioSource> EnumerateAudioSources() {
         return {};
     }
     ComPtr<IMMDeviceCollection> devices;
-    if (FAILED(enumerator->EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, &devices))) {
+    if (FAILED(enumerator->EnumAudioEndpoints(flow, DEVICE_STATE_ACTIVE, &devices))) {
         return {};
     }
     const DWORD own_pid = ::GetCurrentProcessId();
@@ -106,5 +104,11 @@ std::vector<AudioSource> EnumerateAudioSources() {
     });
     return result;
 }
+
+}  // namespace
+
+std::vector<AudioSource> EnumerateAudioSources() { return EnumerateSessions(eRender); }
+
+std::vector<AudioSource> EnumerateMicrophoneUsers() { return EnumerateSessions(eCapture); }
 
 }  // namespace somike::core

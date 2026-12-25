@@ -1,7 +1,6 @@
 #include "soundboard.h"
 
 #include <windows.h>
-#include <knownfolders.h>
 #include <mferror.h>
 #include <shlobj.h>
 
@@ -47,11 +46,11 @@ struct SourceAnswer {
 std::wstring W(std::string_view text) { return text::FromUtf8(text); }
 std::string U8(std::wstring_view text) { return text::ToUtf8(text); }
 
-SourceAnswer FetchCatalog(const std::string& name, const std::string& url,
+SourceAnswer FetchCatalog(const std::string& name, const std::string& url, const std::atomic<bool>& cancelled,
                           const std::function<std::optional<CatalogPage>(std::string_view)>& parse) {
     SourceAnswer answer;
     HttpResponse response;
-    const HRESULT hr = HttpGet(W(url), kMaxSearchBytes, response);
+    const HRESULT hr = HttpGet(url, IsAllowedSearchUrl, kMaxSearchBytes, cancelled, response);
     if (FAILED(hr)) {
         log::Warn(L"{} search failed: {}", W(name), win32::FormatHResult(hr));
         answer.error = "Can't reach " + name + ". Check your internet connection.";
@@ -195,16 +194,6 @@ std::uint32_t FramesToMs(std::size_t frames) { return static_cast<std::uint32_t>
 
 }  // namespace
 
-std::wstring DefaultSoundboardDirectory() {
-    PWSTR folder = nullptr;
-    std::wstring result;
-    if (SUCCEEDED(::SHGetKnownFolderPath(FOLDERID_LocalAppData, KF_FLAG_CREATE, nullptr, &folder))) {
-        result = std::wstring(folder) + L"\\Somike\\Soundboard";
-    }
-    ::CoTaskMemFree(folder);
-    return result;
-}
-
 const char* ToString(OnlineState state) noexcept {
     switch (state) {
         case OnlineState::Loading:
@@ -263,6 +252,7 @@ Soundboard::Soundboard(std::wstring directory, core::Router& router)
 }
 
 Soundboard::~Soundboard() {
+    closing_ = true;  // a running download ends instead of delaying the exit
     router_.SetSoundSource(nullptr);
     monitor_.Stop();
     if (dirty_) {
@@ -699,15 +689,36 @@ void Soundboard::SetVolume(const std::string& id, float volume) {
     MarkDirty();
 }
 
+std::string Soundboard::CheckHotkey(const Hotkey& hotkey) const {
+    if (hotkey.empty()) {
+        return {};
+    }
+    if (!core::IsAllowedHotkey(hotkey.vk, hotkey.mods)) {
+        return kHotkeyRule;
+    }
+    return reserved_hotkey_.SameKeys(hotkey) ? "That shortcut turns live on and off." : std::string{};
+}
+
+std::string Soundboard::HotkeyOwner(const Hotkey& hotkey) const {
+    if (library_.settings.stop_hotkey.SameKeys(hotkey)) {
+        return "Stop all sounds";
+    }
+    for (const SoundEntry& sound : library_.sounds) {
+        if (sound.hotkey.SameKeys(hotkey)) {
+            return Quoted(sound.name);
+        }
+    }
+    return {};
+}
+
 std::string Soundboard::SetHotkey(const std::string& id, Hotkey hotkey) {
     SoundEntry* entry = FindMutable(id);
     if (entry == nullptr) {
         return "This sound no longer exists.";
     }
-    if (!hotkey.empty() && !IsAllowedHotkey(hotkey.vk, hotkey.mods)) {
-        return "Use a key together with Ctrl, Alt or Win (F-keys and the number pad also work alone).";
+    if (std::string error = CheckHotkey(hotkey); !error.empty()) {
+        return error;
     }
-    hotkey.label = CleanText(hotkey.label, 40);
     if (!hotkey.empty()) {
         for (SoundEntry& other : library_.sounds) {
             if (other.id != id && other.hotkey.SameKeys(hotkey)) {
@@ -724,10 +735,9 @@ std::string Soundboard::SetHotkey(const std::string& id, Hotkey hotkey) {
 }
 
 std::string Soundboard::SetStopHotkey(Hotkey hotkey) {
-    if (!hotkey.empty() && !IsAllowedHotkey(hotkey.vk, hotkey.mods)) {
-        return "Use a key together with Ctrl, Alt or Win (F-keys and the number pad also work alone).";
+    if (std::string error = CheckHotkey(hotkey); !error.empty()) {
+        return error;
     }
-    hotkey.label = CleanText(hotkey.label, 40);
     if (!hotkey.empty()) {
         for (SoundEntry& other : library_.sounds) {
             if (other.hotkey.SameKeys(hotkey)) {
@@ -845,14 +855,14 @@ void Soundboard::Search(std::string_view query, std::uint32_t page) {
         // Both at once, so a slow source costs no extra time.
         std::future<SourceAnswer> second;
         if (ask_myinstants) {
-            second = std::async(std::launch::async, [&q, page] {
-                return FetchCatalog("Myinstants", MyInstantsSearchUrl(q, page),
+            second = std::async(std::launch::async, [this, &q, page] {
+                return FetchCatalog("Myinstants", MyInstantsSearchUrl(q, page), closing_,
                                     [page](std::string_view body) { return ParseMyInstantsResults(body, page); });
             });
         }
         SourceAnswer openverse;
         if (ask_openverse) {
-            openverse = FetchCatalog("Openverse", OpenverseSearchUrl(q, page), ParseOpenverseResults);
+            openverse = FetchCatalog("Openverse", OpenverseSearchUrl(q, page), closing_, ParseOpenverseResults);
         }
         SourceAnswer myinstants;
         if (second.valid()) {
@@ -902,7 +912,8 @@ std::string Soundboard::DownloadToCache(const CatalogItem& item, std::wstring& p
         return {};
     }
     HttpResponse response;
-    const HRESULT hr = HttpGet(W(item.download_url), kMaxDownloadBytes, response);
+    const HRESULT hr = HttpGet(item.download_url, IsAllowedDownloadUrl, kMaxDownloadBytes,
+                               closing_, response);
     if (hr == HRESULT_FROM_WIN32(ERROR_FILE_TOO_LARGE)) {
         return "the file is too large";
     }
@@ -912,6 +923,9 @@ std::string Soundboard::DownloadToCache(const CatalogItem& item, std::wstring& p
     }
     if (response.status != 200 || response.body.empty()) {
         return std::format("the sound is not available any more (HTTP {})", response.status);
+    }
+    if (!LooksLikeAudio(response.body, item.filetype)) {
+        return "the download is not the announced kind of audio file";
     }
     if (!WriteFileAtomically(path, response.body)) {
         return "could not save the download";

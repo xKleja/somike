@@ -6,6 +6,7 @@ add_library(somike_core STATIC
     src/audio_file.cpp
     src/audio_sessions.cpp
     src/elevated_tool.cpp
+    src/hotkey.cpp
     src/injector_status.cpp
     src/loopback_capture.cpp
     src/mic_capture.cpp
@@ -36,7 +37,7 @@ target_link_libraries(somike_core
 somike_configure_target(somike_core)
 
 # Windows N editions have no Media Foundation unless the Media Feature Pack is
-# installed. Executables that decode audio (DecodeAudioFile) delay-load it so
+# installed. Binaries that decode audio (DecodeAudioFile) delay-load it so
 # they still start there; DecodeAudioFile checks for it before the first call.
 # (Not on somike_core itself: /DELAYLOAD without matching imports is LNK4199,
 # an error under /WX.)

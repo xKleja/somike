@@ -1,4 +1,4 @@
-// The JSON contract between the native app and src/app/ui/app.js.
+// The JSON contract between the engine and the UI (docs/engine-contract.md).
 #include "app_state.h"
 
 #include <gtest/gtest.h>
@@ -14,12 +14,12 @@ UiState SampleState() {
     s.installed = true;
     s.mics = {{"{0.0.1.00000000}.{abc}", "Mikrofon (Corsair HS80)", true}};
     s.mic_id = "{0.0.1.00000000}.{abc}";
-    s.sources = {{"spotify.exe", "Spotify", "spotify.exe", true, true, false},
-                 {kSystemSourceId, "All system audio", "", true, true, true}};
+    s.sources = {{"spotify.exe", "Spotify", "spotify.exe", true, true, false, false},
+                 {kSystemSourceId, "All system audio", "", true, true, true, true}};
     s.source_id = "spotify.exe";
     s.live_on = true;
     s.live_phase = LivePhase::Waiting;
-    s.level = 0.123456f;
+    s.effect_pack = "Voice Clarity";
     s.gain = 1.25f;
     return s;
 }
@@ -39,7 +39,10 @@ TEST(AppState, StateMessageMatchesTheUiContract) {
     EXPECT_EQ(s["sourceId"], "spotify.exe");
     EXPECT_EQ(s["live"]["on"], true);
     EXPECT_EQ(s["live"]["phase"], "waiting");
-    EXPECT_DOUBLE_EQ(s["level"].get<double>(), 0.12);
+    EXPECT_EQ(s["injector"]["effectPack"], "Voice Clarity");
+    EXPECT_EQ(s["sources"][0]["voiceChat"], false);
+    EXPECT_EQ(s["sources"][1]["voiceChat"], true);
+    EXPECT_FALSE(s.contains("level"));  // its own message: it changes all the time
     EXPECT_DOUBLE_EQ(s["gain"].get<double>(), 1.25);
     for (const char* key : {"setup", "micMutedInWindows", "muteMic"}) {
         EXPECT_TRUE(s.contains(key)) << key;
@@ -60,7 +63,7 @@ TEST(AppState, SetupViewIsReported) {
 TEST(AppState, IdenticalStatesSerializeIdentically) {
     UiState a = SampleState();
     UiState b = SampleState();
-    b.level = 0.1234f;  // differs only below the published precision
+    b.gain = 1.2501f;  // differs only below the published precision
     EXPECT_EQ(SerializeStateMessage(a), SerializeStateMessage(b));
 }
 
@@ -79,6 +82,54 @@ TEST(AppState, IconsAndToastMessages) {
     EXPECT_EQ(toast["type"], "toast");
     EXPECT_EQ(toast["text"], "Connected");
     EXPECT_EQ(toast["tone"], "err");
+}
+
+TEST(AppState, LevelAndAppSettingsMessages) {
+    const json level = json::parse(SerializeLevelMessage(0.123456f));
+    EXPECT_EQ(level["type"], "level");
+    EXPECT_DOUBLE_EQ(level["value"].get<double>(), 0.12);
+
+    const json message = json::parse(SerializeAppSettings({{'M', 3, "Ctrl+Alt+M"}, true}));
+    EXPECT_EQ(message["type"], "app.settings");
+    EXPECT_EQ(message["settings"]["liveHotkey"], (json{{"vk", 77}, {"mods", 3}, {"label", "Ctrl+Alt+M"}}));
+    EXPECT_EQ(message["settings"]["liveHotkeyFailed"], true);
+}
+
+TEST(AppState, SetupMessages) {
+    SetupPreflight preflight;
+    preflight.using_mic = {"Discord"};
+    preflight.playing = {"Spotify", "Google Chrome"};
+    preflight.effect_pack = "Voice Clarity";
+    preflight.enhancements_off = true;
+    const json check = json::parse(SerializePreflight(preflight));
+    EXPECT_EQ(check["type"], "setup.preflight");
+    EXPECT_EQ(check["usingMic"], json::array({"Discord"}));
+    EXPECT_EQ(check["playing"].size(), 2u);
+    EXPECT_EQ(check["effectPack"], "Voice Clarity");
+    EXPECT_EQ(check["enhancementsOff"], true);
+    EXPECT_EQ(check["driverEffect"], false);
+
+    const json result = json::parse(SerializeSetupResult(SetupAction::Install, SetupOutcome::Refused, "why"));
+    EXPECT_EQ(result["type"], "setup.result");
+    EXPECT_EQ(result["action"], "install");
+    EXPECT_EQ(result["outcome"], "refused");
+    EXPECT_EQ(result["message"], "why");
+}
+
+TEST(AppState, ParsesTheLiveHotkeyAndTheStrategy) {
+    const auto hotkey = ParseLiveHotkey(R"({"cmd":"app.set","liveHotkey":{"vk":120,"mods":2,"label":"Ctrl+F9"}})");
+    ASSERT_TRUE(hotkey);
+    EXPECT_EQ(*hotkey, (core::Hotkey{120, 2, "Ctrl+F9"}));
+    const auto cleared = ParseLiveHotkey(R"({"liveHotkey":{"vk":0}})");
+    ASSERT_TRUE(cleared);
+    EXPECT_TRUE(cleared->empty());
+    EXPECT_FALSE(ParseLiveHotkey(R"({"cmd":"app.set"})"));
+    EXPECT_FALSE(ParseLiveHotkey(R"({"liveHotkey":5})"));
+    EXPECT_FALSE(ParseLiveHotkey("nonsense"));
+
+    EXPECT_EQ(ParseStrategy(R"({"cmd":"setup","strategy":"composite"})"), "composite");
+    EXPECT_EQ(ParseStrategy(R"({"cmd":"setup"})"), "");
+    EXPECT_EQ(ParseStrategy("[]"), "");
 }
 
 TEST(AppState, ParsesCommands) {

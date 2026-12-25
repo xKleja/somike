@@ -1,0 +1,7 @@
+LIBRARY somike_engine
+EXPORTS
+    somike_abi_version
+    somike_create
+    somike_post
+    somike_destroy
+    somike_create_for_test

@@ -6,7 +6,6 @@
 #include <string>
 
 #include "somike/common/hresult.h"
-#include "somike/common/strings.h"
 #include "somike/common/unique_handle.h"
 
 namespace somike::core {
@@ -21,7 +20,7 @@ std::wstring TempReportPath() {
            std::to_wstring(::GetTickCount64()) + L".txt";
 }
 
-std::wstring ReadUtf8File(const std::wstring& path) {
+std::string ReadUtf8File(const std::wstring& path) {
     win32::UniqueFileHandle file(::CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
                                                OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
     if (!file) {
@@ -35,7 +34,7 @@ std::wstring ReadUtf8File(const std::wstring& path) {
     DWORD read = 0;
     ::ReadFile(file.get(), bytes.data(), static_cast<DWORD>(bytes.size()), &read, nullptr);
     bytes.resize(read);
-    return text::FromUtf8(bytes);
+    return bytes;
 }
 
 }  // namespace
@@ -58,11 +57,15 @@ std::wstring ExecutableDirectory() {
     return slash == std::wstring::npos ? L"." : path.substr(0, slash);
 }
 
-ElevatedToolResult RunApoCtlElevated(HWND owner, const std::wstring& arguments) {
+ElevatedToolResult RunApoCtlElevated(HWND owner, const std::vector<std::wstring>& arguments) {
     ElevatedToolResult result;
     const std::wstring tool = ExecutableDirectory() + L"\\" + kApoCtlExecutable;
     const std::wstring report = TempReportPath();
-    const std::wstring parameters = arguments + L" --report \"" + report + L"\"";
+    std::wstring parameters;
+    for (const std::wstring& argument : arguments) {
+        parameters += L"\"" + argument + L"\" ";
+    }
+    parameters += L"--report \"" + report + L"\"";
 
     SHELLEXECUTEINFOW info{};
     info.cbSize = sizeof(info);

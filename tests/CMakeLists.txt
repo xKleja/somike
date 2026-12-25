@@ -16,11 +16,11 @@ add_executable(somike_tests
     apo/apo_com_test.cpp
     app/app_state_test.cpp
     app/sound_catalog_test.cpp
-    app/somike_exe_imports_test.cpp
     app/soundboard_library_test.cpp
     app/voice_controller_test.cpp
     common/registry_codec_test.cpp
     core/audio_file_test.cpp
+    core/hotkey_test.cpp
     core/process_tree_test.cpp
     core/settings_test.cpp
     dsp/canonical_convert_test.cpp
@@ -37,11 +37,17 @@ add_executable(somike_tests
     dsp/voice_chain_test.cpp
     dsp/voice_mixer_test.cpp
     dsp/voice_settings_test.cpp
+    engine/engine_abi_test.cpp
+    engine/engine_imports_test.cpp
     installer/endpoint_id_test.cpp
     installer/install_plan_test.cpp
+    support/temp_folder.h
     support/test_region.h
 )
-target_include_directories(somike_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(somike_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${PROJECT_SOURCE_DIR}/src/engine
+)
 target_link_libraries(somike_tests PRIVATE
     somike::common
     somike::core
@@ -52,9 +58,8 @@ target_link_libraries(somike_tests PRIVATE
 )
 somike_configure_target(somike_tests)
 somike_delay_load_media_foundation(somike_tests)
-# The APO COM tests load somike_apo.dll from the same output directory, the
-# import test reads somike.exe there.
-add_dependencies(somike_tests somike_apo somike)
+# The COM and ABI tests load both DLLs from the same output directory.
+add_dependencies(somike_tests somike_apo somike_engine)
 
 # PRE_TEST: enumerate tests when ctest runs, not as a post-build step, so the
 # build itself never has to execute a freshly built (unsigned) binary.

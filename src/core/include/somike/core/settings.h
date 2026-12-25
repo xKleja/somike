@@ -5,6 +5,7 @@
 #include <string>
 #include <string_view>
 
+#include "somike/core/hotkey.h"
 #include "somike/dsp/voice_settings.h"
 
 namespace somike::core {
@@ -24,12 +25,14 @@ namespace somike::core {
 //   voice_gate_threshold_db=-50.0
 //   voice_compressor=false
 //   voice_limiter=true
+//   live_hotkey=77,3,Ctrl+Alt+M      virtual key, MOD_* bits, label; empty: none
 struct Settings {
     std::wstring source_executable;  // empty: all system audio
     std::wstring microphone_id;      // empty: default capture device
     float inject_gain = 1.0f;        // 0.0 .. 2.0
     bool mute_microphone = false;
-    dsp::VoiceParams voice;          // the "My mic" tab
+    dsp::VoiceParams voice;          // the microphone page
+    Hotkey live_hotkey{'M', kModControl | kModAlt, "Ctrl+Alt+M"};
 
     bool operator==(const Settings&) const = default;
 };

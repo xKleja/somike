@@ -1,67 +1,24 @@
 #include "soundboard_bridge.h"
 
 #include <shellapi.h>
-#include <shobjidl.h>
-#include <wrl/client.h>
 
-#include <cmath>
+#include <algorithm>
 #include <format>
-
-#include <nlohmann/json.hpp>
 
 #include "app_controller.h"
 #include "app_state.h"
+#include "json_util.h"
 #include "somike/common/log.h"
 #include "somike/common/strings.h"
 
 namespace somike::app {
 
-using Microsoft::WRL::ComPtr;
 using nlohmann::json;
 
 namespace {
 
-constexpr int kHotkeyBase = 0x2000;  // the window's own hotkey uses id 1
+constexpr int kHotkeyBase = 0x2000;  // the live hotkey uses id 1
 constexpr int kHotkeyLimit = kHotkeyBase + static_cast<int>(kMaxSounds) + 1;
-
-std::string Dump(const json& value) { return value.dump(-1, ' ', false, json::error_handler_t::replace); }
-
-double Round2(float value) { return std::isfinite(value) ? std::round(value * 100.0) / 100.0 : 0.0; }
-
-json HotkeyJson(const Hotkey& hotkey) {
-    return {{"vk", hotkey.vk}, {"mods", hotkey.mods}, {"label", hotkey.label}};
-}
-
-std::string GetString(const json& object, const char* key) {
-    const auto it = object.find(key);
-    return it != object.end() && it->is_string() ? it->get<std::string>() : std::string{};
-}
-
-std::optional<double> GetNumber(const json& object, const char* key) {
-    const auto it = object.find(key);
-    if (it == object.end() || !it->is_number()) {
-        return std::nullopt;
-    }
-    const double value = it->get<double>();
-    return std::isfinite(value) ? std::optional<double>(value) : std::nullopt;
-}
-
-std::optional<bool> GetBool(const json& object, const char* key) {
-    const auto it = object.find(key);
-    return it != object.end() && it->is_boolean() ? std::optional<bool>(it->get<bool>()) : std::nullopt;
-}
-
-Hotkey HotkeyFrom(const json& message) {
-    Hotkey hotkey;
-    const auto vk = GetNumber(message, "vk");
-    const auto mods = GetNumber(message, "mods");
-    if (vk && mods && *vk >= 1 && *vk <= 0xFE && *mods >= 0 && *mods <= 0xF) {
-        hotkey.vk = static_cast<std::uint32_t>(*vk);
-        hotkey.mods = static_cast<std::uint32_t>(*mods);
-        hotkey.label = GetString(message, "label");
-    }
-    return hotkey;
-}
 
 }  // namespace
 
@@ -77,7 +34,6 @@ SoundboardBridge::~SoundboardBridge() {
 
 void SoundboardBridge::Attach(HWND hwnd) {
     hwnd_ = hwnd;
-    soundboard_.SetWakeCallback([hwnd] { ::PostMessageW(hwnd, kWakeMessage, 0, 0); });
     ApplyHotkeys();
 }
 
@@ -90,7 +46,6 @@ void SoundboardBridge::Detach() {
 
 void SoundboardBridge::OnUiReady() {
     ui_ready_ = true;
-    capturing_ = false;
     pushed_library_.reset();
     last_playing_.clear();
     ApplyHotkeys();
@@ -120,8 +75,7 @@ void SoundboardBridge::Tick() { Refresh(); }
 // ---------------------------------------------------------------------------
 // commands
 // ---------------------------------------------------------------------------
-void SoundboardBridge::HandleCommand(const std::string& cmd, const std::string& json_text,
-                                     const std::vector<std::wstring>& files) {
+void SoundboardBridge::HandleCommand(const std::string& cmd, const std::string& json_text) {
     const json message = json::parse(json_text, nullptr, /*allow_exceptions=*/false);
     if (!message.is_object()) {
         return;
@@ -137,9 +91,15 @@ void SoundboardBridge::HandleCommand(const std::string& cmd, const std::string& 
     } else if (cmd == "sb.test") {
         soundboard_.Test(id);
     } else if (cmd == "sb.import") {
-        ShowImportDialog();
-    } else if (cmd == "sb.drop") {
-        soundboard_.Import(files);
+        std::vector<std::wstring> paths;
+        if (const auto it = message.find("paths"); it != message.end() && it->is_array()) {
+            for (const json& path : *it) {
+                if (path.is_string()) {
+                    paths.push_back(text::FromUtf8(path.get<std::string>()));
+                }
+            }
+        }
+        soundboard_.Import(paths);
     } else if (cmd == "sb.rename") {
         soundboard_.Rename(id, GetString(message, "value"));
     } else if (cmd == "sb.look") {
@@ -160,8 +120,6 @@ void SoundboardBridge::HandleCommand(const std::string& cmd, const std::string& 
         if (!error.empty()) {
             OnSoundboardToast(error, true);
         }
-    } else if (cmd == "sb.capture") {
-        capturing_ = GetBool(message, "value").value_or(false);
     } else if (cmd == "sb.settings") {
         if (const auto v = GetNumber(message, "micVolume")) {
             soundboard_.SetMicVolume(static_cast<float>(*v));
@@ -181,11 +139,13 @@ void SoundboardBridge::HandleCommand(const std::string& cmd, const std::string& 
     } else if (cmd == "sb.add") {
         soundboard_.AddOnline(id);
     } else if (cmd == "sb.openFolder") {
-        ::ShellExecuteW(hwnd_, L"open", soundboard_.sounds_directory().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+        // The trailing backslash keeps "sounds.exe" or the like from being started instead.
+        ::ShellExecuteW(nullptr, L"open", (soundboard_.sounds_directory() + L"\\").c_str(), nullptr, nullptr,
+                        SW_SHOWNORMAL);
     } else if (cmd == "sb.openLink") {
         const std::string url = GetString(message, "url");
         if (IsAllowedLinkUrl(url)) {
-            ::ShellExecuteW(hwnd_, L"open", text::FromUtf8(url).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+            ::ShellExecuteW(nullptr, L"open", text::FromUtf8(url).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
         }
     } else {
         log::Warn(L"Unknown soundboard command '{}'", text::FromUtf8(cmd));
@@ -194,43 +154,21 @@ void SoundboardBridge::HandleCommand(const std::string& cmd, const std::string& 
     Refresh();
 }
 
-void SoundboardBridge::ShowImportDialog() {
-    ComPtr<IFileOpenDialog> dialog;
-    if (FAILED(::CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog)))) {
-        return;
-    }
-    FILEOPENDIALOGOPTIONS options = 0;
-    dialog->GetOptions(&options);
-    dialog->SetOptions(options | FOS_ALLOWMULTISELECT | FOS_FILEMUSTEXIST | FOS_PATHMUSTEXIST | FOS_FORCEFILESYSTEM);
-    const COMDLG_FILTERSPEC filters[] = {
-        {L"Audio files", L"*.mp3;*.wav;*.flac;*.m4a;*.aac;*.wma;*.ogg;*.oga;*.opus;*.mp4;*.webm"},
-        {L"All files", L"*.*"},
-    };
-    dialog->SetFileTypes(static_cast<UINT>(std::size(filters)), filters);
-    dialog->SetTitle(L"Add sounds to the soundboard");
-    if (FAILED(dialog->Show(hwnd_))) {
-        return;  // cancelled
-    }
-    ComPtr<IShellItemArray> items;
-    DWORD count = 0;
-    if (FAILED(dialog->GetResults(&items)) || FAILED(items->GetCount(&count))) {
-        return;
-    }
-    std::vector<std::wstring> paths;
-    for (DWORD i = 0; i < count; ++i) {
-        ComPtr<IShellItem> item;
-        PWSTR path = nullptr;
-        if (SUCCEEDED(items->GetItemAt(i, &item)) && SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &path))) {
-            paths.emplace_back(path);
-            ::CoTaskMemFree(path);
-        }
-    }
-    soundboard_.Import(paths);
-}
-
 // ---------------------------------------------------------------------------
 // hotkeys
 // ---------------------------------------------------------------------------
+void SoundboardBridge::SetCapturing(bool capturing) {
+    capturing_ = capturing;
+    Refresh();
+}
+
+void SoundboardBridge::RetryHotkeys() {
+    if (!hotkey_failed_.empty()) {
+        applied_hotkeys_ = "retry";
+        Refresh();
+    }
+}
+
 void SoundboardBridge::UnregisterHotkeys() {
     if (hwnd_ != nullptr) {
         for (const auto& [hotkey_id, sound] : registered_) {
@@ -318,13 +256,13 @@ void SoundboardBridge::PushLibrary(bool force) {
             credit = {{"title", s.credit->title},
                       {"creator", s.credit->creator},
                       {"license", s.credit->license},
-                      {"url", s.credit->url}};
+                      {"url", IsAllowedLinkUrl(s.credit->url) ? s.credit->url : std::string{}}};
         }
         sounds.push_back({{"id", s.id},
                           {"name", s.name},
                           {"emoji", s.emoji},
                           {"color", s.color},
-                          {"volume", Round2(s.volume)},
+                          {"volume", Rounded(s.volume, 0.01)},
                           {"durationMs", s.duration_ms},
                           {"hotkey", HotkeyJson(s.hotkey)},
                           {"hotkeyFailed", hotkey_failed_.contains(s.id)},
@@ -337,9 +275,9 @@ void SoundboardBridge::PushLibrary(bool force) {
         {"library",
          {{"ready", controller_.mic_ready()},
           {"settings",
-           {{"micVolume", Round2(st.mic_volume)},
+           {{"micVolume", Rounded(st.mic_volume, 0.01)},
             {"monitor", st.monitor},
-            {"monitorVolume", Round2(st.monitor_volume)},
+            {"monitorVolume", Rounded(st.monitor_volume, 0.01)},
             {"stopHotkey", HotkeyJson(st.stop_hotkey)},
             {"stopHotkeyFailed", hotkey_failed_.contains("")}}},
           {"sounds", std::move(sounds)}}},

@@ -61,5 +61,12 @@ TEST(ProcessTree, SnapshotContainsTheCurrentProcess) {
     EXPECT_FALSE(ProcessImagePath(self).empty());
 }
 
+TEST(ProcessTree, KnowsVoiceChatApps) {
+    EXPECT_TRUE(IsVoiceChatApp(L"Discord.exe"));
+    EXPECT_TRUE(IsVoiceChatApp(L"ms-teams.exe"));
+    EXPECT_FALSE(IsVoiceChatApp(L"Spotify.exe"));
+    EXPECT_FALSE(IsVoiceChatApp(L""));
+}
+
 }  // namespace
 }  // namespace somike::core
