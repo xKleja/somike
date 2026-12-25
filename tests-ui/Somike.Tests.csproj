@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The interface's logic without WinUI: dotnet test tests-ui -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Somike.Tests</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <TreatWarningsAsErrors Condition="'$(CI)' == 'true'">true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="MSTest" Version="4.5.3" />
+    <Compile Include="..\src\ui\Controls\HotkeyRules.cs;..\src\ui\Controls\HotkeyKeyboard.cs;..\src\ui\Controls\HotkeyCapture.cs;..\src\ui\Services\ReleaseInfo.cs;..\src\ui\Pages\SoundText.cs"
+             Link="Ui\%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>
