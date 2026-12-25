@@ -1,6 +1,7 @@
 <#
 .SYNOPSIS
-    Rebuilds every Somike icon from tools/icons/tray and tools/icons/app, plus build/icons/compare.png and measure.md.
+    Rebuilds the app icon from tools/icons/app and draws the comparison sheets in build/icons. The tray icon has no files:
+    Somike draws it from the icon font of Windows.
 #>
 $ErrorActionPreference = 'Stop'
 $root = [IO.Path]::GetFullPath("$PSScriptRoot\..\..")

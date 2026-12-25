@@ -25,6 +25,8 @@ public sealed partial class AppPreferences : ObservableObject
     [JsonIgnore] public ElementTheme ElementTheme => Theme switch { AppTheme.Light => ElementTheme.Light, AppTheme.Dark => ElementTheme.Dark, _ => ElementTheme.Default };
     /// <summary>Closing the window keeps Somike in the tray.</summary>
     [ObservableProperty] public partial bool CloseToTray { get; set; } = true;
+    /// <summary>Off: the window has no taskbar button and is not in Alt+Tab, and minimising it sends it to the tray.</summary>
+    [ObservableProperty] public partial bool ShowInTaskbar { get; set; } = true;
     /// <summary>The first close explains where the window went.</summary>
     [ObservableProperty] public partial bool TrayHintShown { get; set; }
     /// <summary>Ask GitHub once a day for a newer release.</summary>

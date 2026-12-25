@@ -51,7 +51,7 @@ public partial class App : Application
         if (Options.Screenshot is null)
         {
             instance = SingleInstance.Start(Options, out var exitCode);
-            if (instance is null) Environment.Exit(exitCode);
+            if (instance is null) Native.EndProcess(exitCode);
         }
         InitializeComponent();
     }
@@ -69,7 +69,7 @@ public partial class App : Application
         var dispatcher = DispatcherQueue.GetForCurrentThread();
         DispatcherShutdownMode = DispatcherShutdownMode.OnExplicitShutdown;
         Preferences = AppPreferences.Load(Options.Demo is null ? Path.Combine(CrashLog.Folder, "ui.json") : null);
-        if (CreateEngine() is not { } engine) { Environment.Exit(1); return; }
+        if (CreateEngine() is not { } engine) { Native.EndProcess(1); return; }
         Engine = new EngineClient(engine, dispatcher);
         Window = new MainWindow();
         Engine.Send("ready", new { hwnd = (long)WinRT.Interop.WindowNative.GetWindowHandle(Window) });
@@ -83,11 +83,12 @@ public partial class App : Application
         if (Options.TrayCheck is { } report) { CheckTray(report); return; }
         if (Options.Live) Engine.Send("setLive", new { value = true });
         if (!Options.Tray) ShowWindow();
-        instance!.CommandReceived += command =>
+        // Queued: the other Somike waits for the answer to its message, not for the window.
+        instance!.CommandReceived += command => dispatcher.TryEnqueue(() =>
         {
             if (command.HasFlag(AppCommand.Live)) Engine.Send("setLive", new { value = true });
             if (command.HasFlag(AppCommand.Show)) ShowWindow();
-        };
+        });
     }
 
     /// <summary>Asks at most once a day, and only if the user wants it. The result is a dot, never a message.</summary>
@@ -137,7 +138,7 @@ public partial class App : Application
     {
         if (Interlocked.Exchange(ref ending, 1) != 0) return;
         // If anything hangs, the process still ends: the setup program and sign-out wait for it.
-        new Thread(() => { Thread.Sleep(8000); Environment.Exit(1); }) { IsBackground = true }.Start();
+        new Thread(() => { Thread.Sleep(8000); Native.EndProcess(1); }) { IsBackground = true }.Start();
         Window?.SavePlacement();
         autoStop?.Dispose();
         tray?.Dispose();
@@ -145,7 +146,7 @@ public partial class App : Application
         instance?.Dispose();
         // Everything is saved and the audio has stopped. Taking the XAML windows apart now hangs or fails fast now and then
         // when the flyout was open, so the process ends here instead.
-        Native.TerminateProcess(Native.GetCurrentProcess(), 0);
+        Native.EndProcess(0);
     }
 
     /// <summary>An error nobody handled: write it down, stop the audio, remove the icon, say so and end.</summary>
@@ -157,7 +158,7 @@ public partial class App : Application
         // On another thread and with a limit, because the engine itself may be the reason.
         if (Engine is { } engine) Task.Run(engine.Dispose).Wait(TimeSpan.FromSeconds(3));
         Tell("Somike stopped because of an error.\n\nDetails are in " + Path.Combine(CrashLog.Folder, "crash.log"));
-        Environment.Exit(1);
+        Native.EndProcess(1);
     }
 
     private IEngine? CreateEngine()
@@ -191,7 +192,7 @@ public partial class App : Application
     {
         await Task.Delay(1000);
         var found = tray!.Icon.TryGetRect(out var r);
-        File.WriteAllText(file, $"added={tray.Icon.IsAdded} rect={found} {r.Left},{r.Top} {r.Width}x{r.Height} iconSize={TrayImage.Size} color={TrayImage.Color:X6} {Status.Of(Engine.State)}");
+        File.WriteAllText(file, $"added={tray.Icon.IsAdded} rect={found} {r.Left},{r.Top} {r.Width}x{r.Height} iconSize={TrayImage.Size} color={TrayImage.Color:X8} {Status.Of(Engine.State)}");
         Quit();
     }
 

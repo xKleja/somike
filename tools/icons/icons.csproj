@@ -8,5 +8,10 @@
     <RootNamespace>Somike.Icons</RootNamespace>
     <AssemblyName>somike-icons</AssemblyName>
     <SatelliteResourceLanguages>en-US</SatelliteResourceLanguages>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- The code that draws the tray icon in Somike, for the comparison sheet. -->
+    <Compile Include="..\..\src\ui\Tray\TrayGlyph.cs" Link="TrayGlyph.cs" />
+  </ItemGroup>
 </Project>

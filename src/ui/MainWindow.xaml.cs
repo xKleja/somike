@@ -41,13 +41,17 @@ public sealed partial class MainWindow : Window
 
         var app = App.Current;
         app.Engine.Toast += ShowMessage;
-        app.Preferences.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(AppPreferences.Theme)) ApplyTheme(app.Preferences.ElementTheme); };
+        app.Preferences.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(AppPreferences.Theme)) ApplyTheme(app.Preferences.ElementTheme);
+            if (e.PropertyName == nameof(AppPreferences.ShowInTaskbar)) ApplyTaskbar();
+        };
         app.UpdateAvailableChanged += ShowUpdateDot;
         ApplyTheme(app.Options.Theme switch { "light" => ElementTheme.Light, "dark" => ElementTheme.Dark, _ => app.Preferences.ElementTheme });
         ScaleNavigation(app.Options.TextScale > 100 ? app.Options.TextScale / 100.0 : windows.TextScaleFactor);
         windows.TextScaleFactorChanged += (s, _) => DispatcherQueue.TryEnqueue(() => ScaleNavigation(s.TextScaleFactor));
         AppWindow.Closing += (_, e) => { e.Cancel = true; app.OnWindowClosing(); };
-        AppWindow.Changed += (_, e) => { if (e.DidVisibilityChange || e.DidPresenterChange || e.DidSizeChange) app.UpdateVisibility(); };
+        AppWindow.Changed += (_, e) => { if (e.DidVisibilityChange || e.DidPresenterChange || e.DidSizeChange) { HideWhenMinimized(); app.UpdateVisibility(); } };
         Root.Loaded += (_, _) => { OnScale(); Root.XamlRoot.Changed += (_, _) => OnScale(); };
         Root.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(OnPointerPressed), handledEventsToo: true);
         // XAML does not know this key by name.
@@ -68,12 +72,27 @@ public sealed partial class MainWindow : Window
     /// <summary>Puts the window on the desktop and in front.</summary>
     public void Present()
     {
-        if (App.Current.Options.IsUnattended) { AppWindow.IsShownInSwitchers = false; AppWindow.Move(new PointInt32(-30000, -30000)); AppWindow.Show(false); return; }
+        ApplyTaskbar();
+        if (App.Current.Options.IsUnattended) { AppWindow.Move(new PointInt32(-30000, -30000)); AppWindow.Show(false); return; }
         Place();
         if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } minimized) minimized.Restore();
         AppWindow.Show();
         Activate();
         Native.SetForegroundWindow(WinRT.Interop.WindowNative.GetWindowHandle(this));
+    }
+
+    /// <summary>With or without a taskbar button and a place in Alt+Tab.</summary>
+    private void ApplyTaskbar()
+    {
+        var shown = App.Current.Preferences.ShowInTaskbar && !App.Current.Options.IsUnattended;
+        AppWindow.IsShownInSwitchers = shown;
+        Native.SetToolWindow(WinRT.Interop.WindowNative.GetWindowHandle(this), !shown);
+    }
+
+    /// <summary>Without a taskbar button a minimised window could not be found again; the tray is its place then.</summary>
+    private void HideWhenMinimized()
+    {
+        if (!App.Current.Preferences.ShowInTaskbar && AppWindow.IsVisible && !IsOnScreen) AppWindow.Hide();
     }
 
     public void SavePlacement()

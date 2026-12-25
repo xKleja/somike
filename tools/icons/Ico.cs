@@ -10,19 +10,6 @@ namespace Somike.Icons;
 /// <summary>Writes .ico files: 32-bit bitmaps, PNG from 96 px up.</summary>
 internal static class Ico
 {
-    /// <summary>White with the given coverage. The app tints it for the taskbar.</summary>
-    public static BitmapSource Tint(Coverage c)
-    {
-        var bgra = new byte[c.Size * c.Size * 4];
-        for (var i = 0; i < c.Size * c.Size; i++)
-        {
-            var a = c[i % c.Size, i / c.Size];
-            if (a > 0) bgra[i * 4] = bgra[i * 4 + 1] = bgra[i * 4 + 2] = 255;
-            bgra[i * 4 + 3] = a;
-        }
-        return BitmapSource.Create(c.Size, c.Size, 96, 96, PixelFormats.Bgra32, null, bgra, c.Size * 4);
-    }
-
     /// <summary>A coloured drawing, antialiased with 8 x 8 samples per pixel.</summary>
     public static BitmapSource Render(Drawing drawing, double canvas, int size)
     {

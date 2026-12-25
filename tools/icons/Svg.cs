@@ -37,13 +37,12 @@ internal sealed class Svg
 
     public double Size { get; }
 
-    /// <summary>The whole picture, or only the top-level groups with these ids.</summary>
-    public Drawing Draw(params string[] groups)
+    public Drawing Draw()
     {
         var result = new DrawingGroup();
         var inherited = new Style(Text(root, "fill") ?? "#000", Text(root, "stroke") ?? "none", Number(root, "stroke-width", 0, 1), Text(root, "stroke-linecap") ?? "butt");
         foreach (var e in root.Elements().Where(e => e.Name.LocalName is not ("defs" or "title")))
-            if (groups.Length == 0 || groups.Contains(Text(e, "id"))) result.Children.Add(Draw(e, inherited));
+            result.Children.Add(Draw(e, inherited));
         return result;
     }
 

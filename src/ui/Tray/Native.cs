@@ -98,6 +98,27 @@ internal static unsafe partial class Native
     [LibraryImport("user32")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool AllowSetForegroundWindow(uint process);
     [LibraryImport("user32")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool SetForegroundWindow(nint window);
     [LibraryImport("user32")] public static partial nint GetForegroundWindow();
+    [LibraryImport("user32", EntryPoint = "LoadImageW", StringMarshalling = StringMarshalling.Utf16)] public static partial nint LoadImage(nint instance, string name, uint type, int width, int height, uint flags);
+    [LibraryImport("user32", EntryPoint = "GetWindowLongPtrW")] private static partial nint GetWindowLongPtr(nint window, int index);
+    [LibraryImport("user32", EntryPoint = "SetWindowLongPtrW")] private static partial nint SetWindowLongPtr(nint window, int index, nint value);
+    [LibraryImport("user32", EntryPoint = "SendMessageTimeoutW")] public static partial nint SendMessageTimeout(nint window, uint message, nint w, nint l, uint flags, uint timeout, out nint result);
+    [LibraryImport("user32")] public static partial int ChangeWindowMessageFilterEx(nint window, uint message, uint action, nint info);
+
+    /// <summary>Ends the process at once, without taking anything apart. For the end of a run, when all is saved.</summary>
+    public static void EndProcess(int exitCode) => TerminateProcess(GetCurrentProcess(), (uint)exitCode);
+
+    /// <summary>
+    /// A tool window has no taskbar button and no place in Alt+Tab. Set by hand, because AppWindow.IsShownInSwitchers
+    /// leaves this style out. Does nothing when the style is right already.
+    /// </summary>
+    public static void SetToolWindow(nint window, bool on)
+    {
+        const int extendedStyle = -20;
+        const nint toolWindow = 0x80, appWindow = 0x40000;
+        var old = GetWindowLongPtr(window, extendedStyle);
+        var wanted = on ? (old | toolWindow) & ~appWindow : old & ~toolWindow;
+        if (wanted != old) SetWindowLongPtr(window, extendedStyle, wanted);
+    }
     [LibraryImport("kernel32")] public static partial nint GetCurrentProcess();
     [LibraryImport("kernel32")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool TerminateProcess(nint process, uint exitCode);
     [LibraryImport("user32")] public static partial uint GetDpiForWindow(nint window);

@@ -73,7 +73,9 @@ internal sealed class TrayController : IDisposable
         switch (message)
         {
             case Callback: OnIcon((uint)(l & 0xFFFF), (short)(w & 0xFFFF), (short)(w >> 16 & 0xFFFF)); return 0;
-            case Native.WM_SETTINGCHANGE or Native.WM_THEMECHANGED or Native.WM_DISPLAYCHANGE: Refresh(); retry.Start(); return null;
+            // The icon has moved with the screens, so the flyout would hang in the wrong place.
+            case Native.WM_DISPLAYCHANGE: flyout?.Dismiss(); Refresh(); retry.Start(); return null;
+            case Native.WM_SETTINGCHANGE or Native.WM_THEMECHANGED: Refresh(); retry.Start(); return null;
             case Native.WM_CLOSE: App.Current.Quit(); return 0;
             case Native.WM_QUERYENDSESSION: return 1;
             case Native.WM_ENDSESSION: if (w != 0) App.Current.Quit(); return 0;
@@ -96,7 +98,7 @@ internal sealed class TrayController : IDisposable
             case Native.NIN_SELECT when ignoreSelect: ignoreSelect = false; Flyout.Dismiss(); break;
             case Native.NIN_SELECT: pointer = (x, y); click.Start(); break;
             case Native.NIN_KEYSELECT: pointer = (x, y); OpenFlyout(byKeyboard: true); break;
-            case Native.WM_LBUTTONDBLCLK: click.Stop(); ignoreSelect = true; Flyout.Dismiss(); App.Current.ShowWindow(); break;
+            case Native.WM_LBUTTONDBLCLK: click.Stop(); ignoreSelect = true; App.Current.ShowWindow(); Flyout.Dismiss(); break;
             case Native.WM_CONTEXTMENU: click.Stop(); Flyout.Dismiss(); TrayMenu.Show(host.Window.Handle, x, y); break;
             case Native.NIN_BALLOONUSERCLICK: App.Current.ShowWindow(); break;
         }

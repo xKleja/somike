@@ -7,74 +7,65 @@ using System.Text;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using Somike.Tray;
 
 namespace Somike.Icons;
 
-/// <summary>build/icons/compare.png and measure.md: our tray glyph beside the real Windows ones, pixel by pixel.</summary>
+/// <summary>Pictures to judge the icons by: build/icons/compare.png with measure.md for the tray, app.png for the app icon.</summary>
 internal static class Sheet
 {
     private const int Zoom = 8;
-    private static readonly int[] Sizes = [16, 20, 24, 28, 32, 40, 48];
-    private static readonly (string Name, char Glyph, bool Vertical, double At)[] Native =
-        [("E720 microphone", '\uE720', true, 0.3), ("E767 volume", '\uE767', true, 0.5), ("E701 Wi-Fi", '\uE701', false, 0.5), ("E83F battery", '\uE83F', true, 0.5)];
+    private static readonly int[] Sizes = [16, 20, 24, 28, 32, 36, 40, 48, 56, 64];
+    private static readonly (string Name, char Symbol)[] Symbols =
+    [
+        ("Volume E767", '\uE767'), ("Wi-Fi E701", '\uE701'), ("Battery E83F", '\uE83F'),
+        ("Not sending: Microphone E720", '\uE720'), ("Waiting: MicSleep EC55", '\uEC55'), ("Sending: MicOn EC71", '\uEC71'), ("Problem: MicError EC56", '\uEC56'),
+    ];
+
+    // The taskbar colours and the text colours Windows uses on them.
     private static readonly Color Dark = Color.FromRgb(0x1C, 0x1C, 0x1C), Light = Color.FromRgb(0xEE, 0xF1, 0xF5);
 
-    /// <summary>The colours Windows draws its own tray icons in.</summary>
-    private static readonly Color DarkInk = Colors.White, LightInk = Color.FromRgb(0x1A, 0x1A, 0x1A);
-
-    public static double IdleStrength(bool light) => light ? 0.60 : 0.45;
-
-    /// <summary>WCAG contrast of ink at this strength on a background.</summary>
-    private static double Contrast(Color back, Color ink, double strength)
+    public static void Save(string folder)
     {
-        double Mix(byte b, byte i) => (b + (i - b) * strength) / 255;
-        double Linear(double c) => c <= 0.04045 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
-        double Light(double r, double g, double b) => 0.2126 * Linear(r) + 0.7152 * Linear(g) + 0.0722 * Linear(b) + 0.05;
-        double one = Light(back.R / 255.0, back.G / 255.0, back.B / 255.0), two = Light(Mix(back.R, ink.R), Mix(back.G, ink.G), Mix(back.B, ink.B));
-        return Math.Max(one, two) / Math.Min(one, two);
-    }
-
-    public static void Save(string folder, Func<int, string, Coverage> ours)
-    {
-        var rows = Sizes.Select(size => Native.Select(n => (n.Name, Image: Coverage.OfGlyph(n.Glyph, size), n.Vertical, n.At))
-            .Concat(new[] { "idle", "idlelight", "waiting", "live", "problem", "live-solid", "live-bars" }.Select(s => (Name: $"Somike {s}", Image: ours(size, s), Vertical: true, At: 0.47))).ToArray()).ToArray();
-
-        var table = new StringBuilder("| px | glyph | left | top | right | bottom | width | height | stroke px | stroke / em | ink | solid pixels |\n|---|---|---|---|---|---|---|---|---|---|---|---|\n");
-        foreach (var row in rows)
-            foreach (var g in row)
-            {
-                var ink = Ink.Of(g.Image);
-                var stroke = Stroke(g.Image, g.Vertical, g.At);
-                table.AppendLine(string.Create(CultureInfo.InvariantCulture,
-                    $"| {g.Image.Size} | {g.Name} | {ink.Left:0.0} | {ink.Top:0.0} | {ink.Right:0.0} | {ink.Bottom:0.0} | {ink.Width:0.0} | {ink.Height:0.0} | {(stroke > g.Image.Size * 0.15 ? "filled | " : $"{stroke:0.00} | 1/{g.Image.Size / stroke:0.0}")} | {ink.Weight / g.Image.Size / g.Image.Size:P1} | {Solid(g.Image):P0} |"));
-            }
-        table.AppendLine(string.Create(CultureInfo.InvariantCulture, $"\nContrast of the idle bars with the taskbar: dark {Contrast(Dark, DarkInk, IdleStrength(false)):0.0} : 1, light {Contrast(Light, LightInk, IdleStrength(true)):0.0} : 1"));
         Directory.CreateDirectory(folder);
+        var table = new StringBuilder("| px | symbol | left | top | right | bottom | ink | difference from its outline |\n|---|---|---|---|---|---|---|---|\n");
+        foreach (var size in Sizes)
+            foreach (var (name, symbol) in Symbols)
+            {
+                var c = Coverage.Of(symbol, size);
+                var ink = Ink.Of(c);
+                var difference = Coverage.OfOutline(symbol, size).Zip(c.Levels, (a, b) => Math.Abs(a - b / 16.0)).Average();
+                table.AppendLine(string.Create(CultureInfo.InvariantCulture, $"| {size} | {name} | {ink.Left:0.0} | {ink.Top:0.0} | {ink.Right:0.0} | {ink.Bottom:0.0} | {ink.Weight:P1} | {difference:P2} |"));
+            }
+        table.AppendLine("\nPixels that differ between two states, of those that either one uses (16 px / 28 px):\n");
+        var states = Symbols[3..];
+        for (var i = 0; i < states.Length; i++)
+            for (var j = i + 1; j < states.Length; j++)
+                table.AppendLine(string.Create(CultureInfo.InvariantCulture, $"- {states[i].Name} / {states[j].Name}: {Apart(states[i].Symbol, states[j].Symbol, 16):P0} / {Apart(states[i].Symbol, states[j].Symbol, 28):P0}"));
         File.WriteAllText(Path.Combine(folder, "measure.md"), table.ToString());
 
-        const int gap = 24, caption = 34;
-        var columns = rows[0].Length;
-        var width = gap + columns * (48 * Zoom + gap);
-        var height = rows.Sum(r => (r[0].Image.Size * (Zoom + 1) + caption + gap * 2) * 2);
+        const int gap = 24, caption = 30;
+        int[] shown = [16, 20, 24, 28, 32, 40, 48];
+        var width = gap + Symbols.Length * (48 * Zoom + gap);
+        var height = shown.Sum(size => (size * (Zoom + 1) + caption + gap * 2) * 2);
         var visual = new DrawingVisual();
         RenderOptions.SetEdgeMode(visual, EdgeMode.Aliased);
         using (var dc = visual.RenderOpen())
         {
             var y = 0;
-            foreach (var row in rows)
-                foreach (var (back, fore) in new[] { (Dark, DarkInk), (Light, LightInk) })
+            foreach (var size in shown)
+                foreach (var dark in new[] { true, false })
                 {
-                    var size = row[0].Image.Size;
                     var band = size * (Zoom + 1) + caption + gap * 2;
-                    dc.DrawRectangle(new SolidColorBrush(back), null, new Rect(0, y, width, band));
-                    for (var i = 0; i < columns; i++)
+                    dc.DrawRectangle(new SolidColorBrush(dark ? Dark : Light), null, new Rect(0, y, width, band));
+                    for (var i = 0; i < Symbols.Length; i++)
                     {
                         var x = gap + i * (48 * Zoom + gap);
-                        Paint(dc, row[i].Image, x, y + gap, Zoom, fore);
-                        Paint(dc, row[i].Image, x, y + gap + size * Zoom + gap / 2, 1, fore);
-                        var ink = Ink.Of(row[i].Image);
-                        var text = string.Create(CultureInfo.InvariantCulture, $"{row[i].Name}, {size} px   {ink.Width:0.0} x {ink.Height:0.0}\nstroke {Stroke(row[i].Image, row[i].Vertical, row[i].At):0.00} px, top {ink.Top:0.0}, bottom {ink.Bottom:0.0}, solid {Solid(row[i].Image):P0}");
-                        dc.DrawText(new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), 12, new SolidColorBrush(fore), 1), new Point(x + size + 10, y + gap + size * Zoom + gap / 2));
+                        var c = Coverage.Of(Symbols[i].Symbol, size);
+                        Paint(dc, c, x, y + gap, Zoom, dark);
+                        Paint(dc, c, x, y + gap + size * Zoom + gap / 2, 1, dark);
+                        var text = string.Create(CultureInfo.InvariantCulture, $"{Symbols[i].Name}, {size} px, ink {Ink.Of(c).Weight:P1}");
+                        dc.DrawText(new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), 12, dark ? Brushes.White : Brushes.Black, 1), new Point(x + size + 10, y + gap + size * Zoom + gap / 2));
                     }
                     y += band;
                 }
@@ -84,6 +75,24 @@ internal static class Sheet
         File.WriteAllBytes(Path.Combine(folder, "compare.png"), Ico.Png(target));
     }
 
+    /// <summary>Share of the used pixels that change by more than a quarter.</summary>
+    private static double Apart(char one, char two, int size)
+    {
+        var pairs = Coverage.Of(one, size).Levels.Zip(Coverage.Of(two, size).Levels).Where(p => p.First + p.Second > 0).ToArray();
+        return pairs.Count(p => Math.Abs(p.First - p.Second) > 4) / (double)pairs.Length;
+    }
+
+    private static void Paint(DrawingContext dc, Coverage c, int left, int top, int zoom, bool dark)
+    {
+        for (var y = 0; y < c.Size; y++)
+            for (var x = 0; x < c.Size; x++)
+            {
+                var opacity = TrayGlyph.Opacity(c[x, y], dark);
+                if (opacity == 0) continue;
+                var color = dark ? Color.FromArgb(opacity, 255, 255, 255) : Color.FromArgb((byte)(opacity * 0xE4 / 255), 0, 0, 0);
+                dc.DrawRectangle(new SolidColorBrush(color), null, new Rect(left + x * zoom, top + y * zoom, zoom, zoom));
+            }
+    }
     /// <summary>build/icons/app.png: every app icon size at 1x on dark, mid and light, and the small ones enlarged.</summary>
     public static void SaveApp(string folder, IReadOnlyList<BitmapSource> icons)
     {
@@ -106,33 +115,4 @@ internal static class Sheet
         target.Render(visual);
         File.WriteAllBytes(Path.Combine(folder, "app.png"), Ico.Png(target));
     }
-
-    private static void Paint(DrawingContext dc, Coverage c, int left, int top, int zoom, Color color)
-    {
-        for (var y = 0; y < c.Size; y++)
-            for (var x = 0; x < c.Size; x++)
-                if (c[x, y] > 0) dc.DrawRectangle(new SolidColorBrush(Color.FromArgb(c[x, y], color.R, color.G, color.B)), null, new Rect(left + x * zoom, top + y * zoom, zoom, zoom));
-    }
-
-    /// <summary>Thickness of the first stroke met from the left (or top): its coverage summed across.</summary>
-    private static double Stroke(Coverage c, bool vertical, double at)
-    {
-        var line = (int)(c.Size * at);
-        double sum = 0;
-        for (var i = 0; i < c.Size; i++)
-        {
-            var value = vertical ? c[i, line] : c[line, i];
-            if (value > 0) sum += value / 255.0; else if (sum > 0) break;
-        }
-        return sum;
-    }
-
-    /// <summary>Share of the inked pixels that are fully on: how crisp the drawing is.</summary>
-    private static double Solid(Coverage c)
-    {
-        int on = 0, any = 0;
-        for (var y = 0; y < c.Size; y++) for (var x = 0; x < c.Size; x++) { if (c[x, y] > 8) any++; if (c[x, y] > 247) on++; }
-        return on / (double)any;
-    }
 }
-

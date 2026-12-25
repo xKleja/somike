@@ -6,10 +6,12 @@ namespace Somike.Tray;
 internal static class FlyoutPlacement
 {
     /// <summary>
+    /// The controls sit next to the taskbar, over the icon. The media card goes to their far side, and they stay where they
+    /// are when it comes or goes. Without room for both there is no card; controls that are too tall get the height there is.
     /// All values in physical pixels. <paramref name="taskbar"/> is the taskbar on this monitor, empty if there is none;
     /// it matters when the taskbar hides itself, because then the work area includes it.
     /// </summary>
-    public static NativeRect Compute(NativeRect icon, NativeRect monitor, NativeRect work, NativeRect taskbar, int width, int height, int margin)
+    public static (NativeRect Controls, NativeRect? Card) Compute(NativeRect icon, NativeRect monitor, NativeRect work, NativeRect taskbar, int width, int controls, int card, int margin)
     {
         var area = work;
         var edge = Edge(monitor, work, taskbar);
@@ -21,14 +23,19 @@ internal static class FlyoutPlacement
                 case 'R': area.Right = Math.Min(area.Right, monitor.Right - taskbar.Width); break;
                 default: area.Bottom = Math.Min(area.Bottom, monitor.Bottom - taskbar.Height); break;
             }
-        height = Math.Min(height, area.Height - 2 * margin);
         int minX = area.Left + margin, maxX = Math.Max(minX, area.Right - margin - width);
-        int minY = area.Top + margin, maxY = Math.Max(minY, area.Bottom - margin - height);
+        int minY = area.Top + margin, room = area.Height - 2 * margin;
+        controls = Math.Min(controls, room);
+        var maxY = Math.Max(minY, minY + room - controls);
         var x = Math.Clamp(edge switch { 'L' => minX, 'R' => maxX, _ => (icon.Left + icon.Right - width) / 2 }, minX, maxX);
-        var y = Math.Clamp(edge switch { 'T' => minY, 'B' => maxY, _ => (icon.Top + icon.Bottom - height) / 2 }, minY, maxY);
-        return new NativeRect { Left = x, Top = y, Right = x + width, Bottom = y + height };
-    }
+        var y = Math.Clamp(edge switch { 'T' => minY, 'B' => maxY, _ => (icon.Top + icon.Bottom - controls) / 2 }, minY, maxY);
 
+        NativeRect Panel(int top, int height) => new() { Left = x, Top = top, Right = x + width, Bottom = top + height };
+        if (card <= 0 || card + margin + controls > room) return (Panel(y, controls), null);
+        if (edge == 'T') return (Panel(y, controls), Panel(y + controls + margin, card));
+        y = Math.Max(y, minY + card + margin);
+        return (Panel(y, controls), Panel(y - margin - card, card));
+    }
     /// <summary>Asks Windows about the screen around the icon.</summary>
     public static unsafe (NativeRect Monitor, NativeRect Work, NativeRect Taskbar, double Scale) Screen(NativeRect icon)
     {

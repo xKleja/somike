@@ -18,7 +18,7 @@ public sealed partial class MediaWindow : Window
         var presenter = OverlappedPresenter.CreateForContextMenu();
         presenter.IsAlwaysOnTop = true;
         AppWindow.SetPresenter(presenter);
-        AppWindow.IsShownInSwitchers = false;
+        Native.SetToolWindow(Handle, true);
         AppWindow.Closing += (_, e) => { e.Cancel = true; dismiss(); };
     }
 

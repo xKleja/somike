@@ -15,7 +15,8 @@ internal enum AppCommand { None = 0, Show = 1, Live = 2 }
 /// </summary>
 internal sealed class SingleInstance : IDisposable
 {
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(5), ExitPatience = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(12), ExitPatience = TimeSpan.FromSeconds(15);
+    private const nint Accepted = 1;
     private readonly uint commandMessage = Native.RegisterWindowMessage("Somike.Command");
     private readonly Mutex mutex;
     private AppCommand waiting;
@@ -27,6 +28,8 @@ internal sealed class SingleInstance : IDisposable
     {
         this.mutex = mutex;
         Window = new HostWindow(className, OnMessage);
+        // If this Somike runs as administrator, a normal second start must still reach it.
+        _ = Native.ChangeWindowMessageFilterEx(Window.Handle, commandMessage, 1, 0);
     }
 
     public HostWindow Window { get; }
@@ -52,10 +55,10 @@ internal sealed class SingleInstance : IDisposable
         // Demo runs must never talk to the user's real Somike.
         var suffix = options.Demo is null ? "" : ".Demo";
         var className = "Somike.MainWindow" + suffix;
-        var mutex = new Mutex(false, @"Local\Somike.Instance" + suffix);
+        var mutex = Open(@"Local\Somike.Instance" + suffix);
         for (var clock = Stopwatch.StartNew(); clock.Elapsed < Patience; Thread.Sleep(50))
         {
-            if (Acquire(mutex)) return options.Exit ? null : new SingleInstance(mutex, className);
+            if (mutex is not null && Acquire(mutex)) return options.Exit ? null : new SingleInstance(mutex, className);
             // The first Somike may still be starting or already closing: then there is no window yet, or no more.
             var window = Native.FindWindow(className, null);
             if (window == 0) continue;
@@ -63,8 +66,9 @@ internal sealed class SingleInstance : IDisposable
             var command = (options.Tray ? AppCommand.None : AppCommand.Show) | (options.Live ? AppCommand.Live : AppCommand.None);
             _ = Native.GetWindowThreadProcessId(window, out var process);
             Native.AllowSetForegroundWindow(process);
-            Native.PostMessage(window, Native.RegisterWindowMessage("Somike.Command"), (nint)command, 0);
-            return null;
+            // It answers only while it is running. If it is about to end, wait for that and start in its place.
+            Native.SendMessageTimeout(window, Native.RegisterWindowMessage("Somike.Command"), (nint)command, 0, 0, 8000, out var answer);
+            if (answer == Accepted) return null;
         }
         exitCode = 1;
         return null;
@@ -82,12 +86,19 @@ internal sealed class SingleInstance : IDisposable
         if (id == commandMessage)
         {
             if (commandReceived is { } handler) handler((AppCommand)w); else waiting |= (AppCommand)w;
-            return 0;
+            return Accepted;
         }
         if (message is not null) return message(id, w, l);
         if (id != Native.WM_CLOSE) return null;
         closeWanted = true;
         return 0;
+    }
+
+    /// <summary>Null: a Somike that runs as administrator holds it.</summary>
+    private static Mutex? Open(string name)
+    {
+        try { return new Mutex(false, name); }
+        catch (UnauthorizedAccessException) { return null; }
     }
 
     private static bool Acquire(Mutex mutex)
