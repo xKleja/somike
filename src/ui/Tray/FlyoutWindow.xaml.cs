@@ -59,7 +59,7 @@ public sealed partial class FlyoutWindow : Window
         DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => { if (!IsOpen) AppWindow.Hide(); });
     }
 
-    internal void Open(NativeRect icon)
+    internal void Open(NativeRect icon, bool byKeyboard)
     {
         Prepare();
         anchor = icon;
@@ -72,7 +72,7 @@ public sealed partial class FlyoutWindow : Window
             AppWindow.Show(!App.Current.Options.Hidden);
             if (App.Current.Options.Hidden) return;
             Native.SetForegroundWindow(WinRT.Interop.WindowNative.GetWindowHandle(this));
-            (ControlsPanel.Visibility == Visibility.Visible ? (Control)LiveSwitch : SetupButton).Focus(FocusState.Programmatic);
+            (ControlsPanel.Visibility == Visibility.Visible ? (Control)LiveSwitch : SetupButton).Focus(byKeyboard ? FocusState.Keyboard : FocusState.Programmatic);
             // Moving to a screen with another scale resizes the window once more.
             DispatcherQueue.TryEnqueue(Place);
         });

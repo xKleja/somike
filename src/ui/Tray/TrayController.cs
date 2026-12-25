@@ -81,7 +81,7 @@ internal sealed class TrayController : IDisposable
             case Native.WM_LBUTTONDOWN: ignoreSelect = Flyout.IsOpen || Flyout.ClosedJustNow; break;
             case Native.NIN_SELECT when ignoreSelect: ignoreSelect = false; Flyout.Dismiss(); break;
             case Native.NIN_SELECT or Native.NIN_KEYSELECT:
-                if (!Flyout.IsOpen) Flyout.Open(icon.TryGetRect(out var rect) ? rect : new NativeRect { Left = x, Top = y, Right = x + 1, Bottom = y + 1 });
+                if (!Flyout.IsOpen) Flyout.Open(icon.TryGetRect(out var rect) ? rect : new NativeRect { Left = x, Top = y, Right = x + 1, Bottom = y + 1 }, message == Native.NIN_KEYSELECT);
                 break;
             case Native.WM_LBUTTONDBLCLK: ignoreSelect = true; Flyout.Dismiss(); App.Current.ShowWindow(); break;
             case Native.WM_CONTEXTMENU: Flyout.Dismiss(); TrayMenu.Show(host.Window.Handle, x, y); break;

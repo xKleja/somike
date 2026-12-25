@@ -72,6 +72,7 @@ public partial class App : Application
         Window = new MainWindow();
         Engine.Send("ready", new { hwnd = (long)WinRT.Interop.WindowNative.GetWindowHandle(Window) });
         if (Options.Demo == "crash-async") CrashLater();
+        if (Options.Demo == "update") UpdateAvailable = "2.1.0";
         if (Options.Screenshot is { } file) { Capture(file); return; }
 
         autoStop = new AutoStop(Engine, Preferences, dispatcher);

@@ -7,7 +7,7 @@ namespace Somike.Services;
 /// Command line. For users: --tray (start hidden), --live (start playing), --exit (quit the running Somike and wait
 /// until it is gone). For development: --demo [scenario], --hidden (nothing on the desktop or taskbar),
 /// --tray-check file (adds the icon for a moment and writes what Windows says), --screenshot file.png with
-/// --page home|mic|soundboard|settings|flyout, --dialog name, --theme light|dark, --width and --height in
+/// --page home|mic|soundboard|settings|flyout, --dialog name (message, error, or what a page registers), --theme light|dark, --width and --height in
 /// effective pixels, --text-scale 100-225.
 /// </summary>
 public sealed record LaunchOptions

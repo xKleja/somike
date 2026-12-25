@@ -50,6 +50,8 @@ public sealed partial class MainWindow : Window
         var back = new KeyboardAccelerator { Key = Windows.System.VirtualKey.GoBack };
         back.Invoked += OnBackKey;
         Root.KeyboardAccelerators.Add(back);
+        Screenshot.Dialogs["message"] = () => ShowMessage("Added 1 sound", false);
+        Screenshot.Dialogs["error"] = () => ShowMessage("The sound could not be read. Try an MP3 or WAV file.", true);
         Navigate(app.Options.Page);
     }
 
