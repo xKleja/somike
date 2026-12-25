@@ -1,0 +1,166 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Threading;
+
+namespace Somike.Engine;
+
+/// <summary>
+/// Fake engine for UI work and screenshots (--demo). Never touches audio, the registry or the network.
+/// Scenarios: main, live, waiting, error, setup, busy, effectpack, nomic, empty, playing.
+/// </summary>
+public sealed class DemoEngine : IEngine
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private readonly Timer timer;
+    private readonly object gate = new();
+    private EngineState state;
+    private EngineSettings settings = new(new Hotkey(0x4D, 3, "Ctrl+Alt+M"));
+    private VoiceState voice = new(new VoiceSettings());
+    private SoundLibrary library;
+    private PlayingState playing = new();
+    private bool ready, visible, micVisible;
+    private double t;
+
+    public event Action<string>? Received;
+
+    public DemoEngine(string scenario = "main")
+    {
+        var installed = scenario is not ("setup" or "busy" or "nomic");
+        var mics = scenario == "nomic" ? [] : new[]
+        {
+            new Mic("mic-1", "Microphone (fifine Microphone)", true),
+            new Mic("mic-2", "Headset Microphone (Astro A50 Voice)"),
+        };
+        state = new EngineState
+        {
+            View = installed ? "main" : "setup",
+            Setup = scenario == "busy" ? new(true, "Allow the Windows prompt. Sound pauses for a moment.") : new(),
+            Mics = mics,
+            MicId = mics.FirstOrDefault()?.Id ?? "",
+            Injector = new(installed, EffectPack: scenario == "effectpack" ? "Voice Clarity" : ""),
+            Sources =
+            [
+                new("spotify.exe", "Spotify", "spotify.exe", true, true),
+                new("chrome.exe", "Google Chrome", "chrome.exe", true, true),
+                new("cod.exe", "Call of Duty", "cod.exe", true),
+                new("discord.exe", "Discord", "discord.exe", true, VoiceChat: true),
+                new("system", "All system audio", Running: true, Active: true, System: true),
+            ],
+            SourceId = "spotify.exe",
+            Live = scenario switch
+            {
+                "live" or "playing" => new(true, "live"),
+                "waiting" => new(true, "waiting"),
+                "error" => new(true, "error", "Audio changed, reconnecting"),
+                _ => new(),
+            },
+        };
+        string[] names = ["Air horn", "Applause", "Crickets", "Drum roll", "Rimshot", "Sad trombone", "Victory fanfare", "A very long sound name that has to be trimmed somewhere"];
+        library = new SoundLibrary
+        {
+            Ready = installed,
+            Settings = new(StopHotkey: new Hotkey(0x60, 0, "Num 0")),
+            Sounds = scenario == "empty" ? [] : names.Select((n, i) => new Sound
+            {
+                Id = $"s{i}", Name = n, DurationMs = (uint)(900 + i * 1450), Broken = i == 4,
+                Hotkey = i < 3 ? new Hotkey((uint)(0x61 + i), 0, $"Num {i + 1}") : new(),
+            }).ToArray(),
+        };
+        if (scenario == "playing") playing = new() { Playing = [new("s1", 900, 2350)] };
+        timer = new Timer(_ => Tick(), null, 50, 50);
+    }
+
+    public void Post(string json)
+    {
+        lock (gate)
+        {
+            var m = JsonNode.Parse(json)!.AsObject();
+            string S(string key) => (string?)m[key] ?? "";
+            bool B(string key) => (bool?)m[key] ?? false;
+            double N(string key) => (double?)m[key] ?? 0;
+            void Edit(Func<Sound, Sound> f) => library = library with { Sounds = library.Sounds.Select(s => s.Id == S("id") ? f(s) : s).ToArray() };
+            switch (S("cmd"))
+            {
+                case "ready": ready = true; break;
+                case "ui.visible": visible = B("value"); return;
+                case "mic.visible": micVisible = B("value"); voice = voice with { Test = micVisible ? "running" : "off" }; break;
+                case "selectSource": state = state with { SourceId = S("id") }; break;
+                case "selectMic": state = state with { MicId = S("id") }; break;
+                case "setLive": state = state with { Live = B("value") ? new(true, "live") : new() }; break;
+                case "toggleLive": state = state with { Live = state.Live.On ? new() : new(true, "live") }; break;
+                case "setGain": state = state with { Gain = N("value") }; break;
+                case "setMuteMic": state = state with { MuteMic = B("value") }; break;
+                case "setup.check": Emit(new { type = "setup.preflight", usingMic = new[] { "Call of Duty" }, playing = new[] { "Spotify" }, effectPack = "Voice Clarity", enhancementsOff = true, driverEffect = false }); return;
+                case "setup": state = state with { View = "main", Injector = new(true) }; library = library with { Ready = true }; Emit(new { type = "setup.result", action = "install", outcome = "ok", message = "" }); break;
+                case "uninstall": state = state with { View = "setup", Injector = new(), Live = new() }; Emit(new { type = "setup.result", action = "uninstall", outcome = "ok", message = "" }); break;
+                case "app.set":
+                    if (m["liveHotkey"] is { } key) settings = settings with { LiveHotkey = key.Deserialize<Hotkey>(Json) };
+                    if (m.ContainsKey("onlineSounds")) settings = settings with { OnlineSounds = B("onlineSounds") };
+                    break;
+                case "mic.set":
+                    var merged = JsonSerializer.SerializeToNode(voice.Settings, Json)!.AsObject();
+                    foreach (var (k, v) in m["settings"]!.AsObject()) merged[k] = v?.DeepClone();
+                    voice = voice with { Settings = merged.Deserialize<VoiceSettings>(Json)! };
+                    break;
+                case "mic.recommended": voice = voice with { Settings = voice.Settings with { HighPass = true, NoiseSuppression = true, Compressor = true, Limiter = true } }; break;
+                case "mic.reset": voice = voice with { Settings = new() }; break;
+                case "mic.monitor": voice = voice with { Monitor = B("value") }; break;
+                case "sb.play" or "sb.test": playing = new() { Playing = [new(S("id"), 0, library.Sounds.First(s => s.Id == S("id")).DurationMs)] }; break;
+                case "sb.stop" or "sb.stopAll": playing = new(); break;
+                case "sb.rename": Edit(s => s with { Name = S("value") }); break;
+                case "sb.volume": Edit(s => s with { Volume = N("value") }); break;
+                case "sb.look": Edit(s => s with { Emoji = S("emoji"), Color = S("color") }); break;
+                case "sb.remove": library = library with { Sounds = library.Sounds.Where(s => s.Id != S("id")).ToArray() }; break;
+                case "sb.move":
+                    var list = library.Sounds.ToList(); var item = list.FirstOrDefault(s => s.Id == S("id"));
+                    if (item is null) return;
+                    list.Remove(item); list.Insert(Math.Clamp((int)N("index"), 0, list.Count), item); library = library with { Sounds = list };
+                    break;
+                case "sb.hotkey":
+                    var hotkey = new Hotkey((uint)N("vk"), (uint)N("mods"), S("label"));
+                    if (S("id") == "") library = library with { Settings = library.Settings with { StopHotkey = hotkey } }; else Edit(s => s with { Hotkey = hotkey });
+                    break;
+                case "sb.settings":
+                    var b = library.Settings;
+                    library = library with { Settings = b with { MicVolume = m.ContainsKey("micVolume") ? N("micVolume") : b.MicVolume, Monitor = m.ContainsKey("monitor") ? B("monitor") : b.Monitor, MonitorVolume = m.ContainsKey("monitorVolume") ? N("monitorVolume") : b.MonitorVolume } };
+                    break;
+                case "sb.import": Emit(new { type = "toast", text = "Added 1 sound", tone = "info" }); return;
+                case "sb.search":
+                    Emit(new { type = "sb.results", query = S("query"), page = 1, pageCount = 3, total = 27, error = "", warning = "",
+                        items = Enumerable.Range(1, 9).Select(i => new OnlineSound($"o{i}", $"{S("query")} {i}", "demo", "cc0", "freesound", "https://freesound.org/", (uint)(700 * i))) });
+                    return;
+                case "sb.preview" or "sb.add": Emit(new { type = "sb.online", id = S("id"), state = S("cmd") == "sb.add" ? "added" : "previewing" }); return;
+                default: return;
+            }
+            PushAll();
+        }
+    }
+
+    public void Dispose() { timer.Dispose(); ready = false; }
+
+    private void PushAll()
+    {
+        Emit(new { type = "state", state });
+        Emit(new { type = "app.settings", settings });
+        Emit(new { type = "mic.state", settings = voice.Settings, monitor = voice.Monitor, test = voice.Test });
+        Emit(new { type = "sb.library", library });
+        Emit(new { type = "sb.playing", playing = playing.Playing, loading = playing.Loading });
+    }
+
+    private void Tick()
+    {
+        lock (gate)
+        {
+            if (!ready) return;
+            t += 0.05;
+            var wave = 0.45 + 0.3 * Math.Sin(t * 3.1) + 0.15 * Math.Sin(t * 11);
+            if (visible && state.Live.Phase == "live") Emit(new { type = "level", value = wave });
+            if (micVisible) Emit(new { type = "mic.meter", live = true, effect = true, effectMissing = false, level = -40 + wave * 30, output = -38 + wave * 28, reduction = wave * 4, speech = 0.9, gateOpen = true, suppressing = voice.Settings.NoiseSuppression });
+        }
+    }
+
+    private void Emit(object message) { if (ready) Received?.Invoke(JsonSerializer.Serialize(message, Json)); }
+}

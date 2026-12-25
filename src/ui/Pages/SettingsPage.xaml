@@ -1,0 +1,7 @@
+<Page x:Class="Somike.Pages.SettingsPage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <ScrollViewer Padding="{StaticResource PagePadding}">
+    <StackPanel MaxWidth="{StaticResource PageMaxWidth}" Spacing="4">
+      <TextBlock Text="Settings" Style="{StaticResource TitleTextBlockStyle}"/>
+    </StackPanel>
+  </ScrollViewer>
+</Page>
