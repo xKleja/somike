@@ -73,9 +73,10 @@ public sealed partial class MainWindow : Window
     public void Present()
     {
         ApplyTaskbar();
+        // Before showing it: a window that appears minimised would go straight back to the tray without a taskbar button.
+        if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } minimized) minimized.Restore(false);
         if (App.Current.Options.IsUnattended) { AppWindow.Move(new PointInt32(-30000, -30000)); AppWindow.Show(false); return; }
         Place();
-        if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } minimized) minimized.Restore();
         AppWindow.Show();
         Activate();
         Native.SetForegroundWindow(WinRT.Interop.WindowNative.GetWindowHandle(this));
