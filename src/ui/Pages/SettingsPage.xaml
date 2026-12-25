@@ -46,10 +46,7 @@
 
       <TextBlock Text="Microphone" Style="{StaticResource SectionText}"/>
       <InfoBar x:Name="SetupNotice" Visibility="{x:Bind SetupNotice.IsOpen, Mode=OneWay}"/>
-      <toolkit:SettingsCard x:Name="MicCard">
-        <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE720;"/></toolkit:SettingsCard.HeaderIcon>
-        <Button x:Name="MicButton" Click="OnMicButton"/>
-      </toolkit:SettingsCard>
+      <StackPanel x:Name="MicList" Spacing="4"/>
       <TextBlock Text="Help" Style="{StaticResource SectionText}"/>
       <toolkit:SettingsCard x:Name="RepairCard" Header="Repair" Description="Sets Somike up again, for example when others can't hear the app">
         <toolkit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE90F;"/></toolkit:SettingsCard.HeaderIcon>

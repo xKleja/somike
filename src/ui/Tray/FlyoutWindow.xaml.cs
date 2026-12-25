@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.UI.Dispatching;
@@ -9,7 +8,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Media.Imaging;
+using Somike.Controls;
 using Somike.Engine;
 using Somike.Services;
 using Windows.Graphics;
@@ -28,7 +27,6 @@ public sealed partial class FlyoutWindow : Window
     private const double FlyoutWidth = 360, FlyoutMargin = 12;
     private const int OffScreen = -30000;
     private readonly EngineClient engine = App.Current.Engine;
-    private readonly Dictionary<string, ImageSource> icons = [];
     private NativeRect anchor;
     private DateTimeOffset closedAt, volumeChangedAt;
     private bool filling, prepared;
@@ -150,7 +148,7 @@ public sealed partial class FlyoutWindow : Window
         ReplaceSwitch.IsOn = state.MuteMic;
         // While the slider moves, the answers of the engine are a few steps behind.
         if (DateTimeOffset.Now - volumeChangedAt > TimeSpan.FromMilliseconds(500)) VolumeSlider.Value = Math.Round(state.Gain * 100);
-        VolumeText.Text = $"{VolumeSlider.Value:0} %";
+        VolumeText.Text = $"{VolumeSlider.Value:0}%";
         filling = false;
         FillApps();
     }
@@ -158,18 +156,11 @@ public sealed partial class FlyoutWindow : Window
     private void FillApps()
     {
         filling = true;
-        var apps = engine.State.Sources.Select(a => new FlyoutApp(a.Id, a.Name, a.System ? "\uE7F5" : "\uECAA", Icon(a.IconKey))).ToArray();
+        var apps = engine.State.Sources.Select(a => new FlyoutApp(a.Id, a.Name, a.System ? "\uE7F5" : "\uECAA", a.System ? null : AppIcon.Find(a.IconKey))).ToArray();
         // Replacing equal items would close an open list.
         if (AppPicker.ItemsSource is not FlyoutApp[] old || !old.SequenceEqual(apps)) AppPicker.ItemsSource = apps;
         AppPicker.SelectedItem = ((FlyoutApp[])AppPicker.ItemsSource).FirstOrDefault(a => a.Id == engine.State.SourceId);
         filling = false;
-    }
-
-    private ImageSource? Icon(string key)
-    {
-        if (icons.TryGetValue(key, out var known)) return known;
-        if (!engine.Icons.TryGetValue(key, out var url)) return null;
-        return icons[key] = new BitmapImage(new Uri(url));
     }
 
     private void OnLevel(double value) => LevelBar.Value = value;
@@ -189,7 +180,7 @@ public sealed partial class FlyoutWindow : Window
     {
         if (filling || VolumeText is null) return;
         volumeChangedAt = DateTimeOffset.Now;
-        VolumeText.Text = $"{e.NewValue:0} %";
+        VolumeText.Text = $"{e.NewValue:0}%";
         engine.Send("setGain", new { value = e.NewValue / 100 });
     }
 

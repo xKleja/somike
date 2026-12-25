@@ -37,7 +37,7 @@ public sealed class DemoEngine : IEngine
         var installed = scenario is not ("setup" or "busy" or "nomic");
         var mics = scenario == "nomic" ? [] : new[]
         {
-            new Mic("mic-1", "Microphone (fifine Microphone)", true),
+            new Mic("mic-1", "Microphone (fifine Microphone)", true, installed),
             new Mic("mic-2", "Headset Microphone (Astro A50 Voice)"),
         };
         state = new EngineState
@@ -110,7 +110,7 @@ public sealed class DemoEngine : IEngine
                 case "setMuteMic": state = state with { MuteMic = B("value") }; break;
                 case "setup.check": Emit(new { type = "setup.preflight", usingMic = new[] { "Call of Duty" }, playing = new[] { "Spotify" }, effectPack = "Voice Clarity", enhancementsOff = true, driverEffect = false }); return;
                 case "setup": state = state with { View = "main", Injector = new(true) }; library = library with { Ready = true }; Emit(new { type = "setup.result", action = "install", outcome = "ok", message = "" }); break;
-                case "uninstall": state = state with { View = "setup", Injector = new(), Live = new() }; Emit(new { type = "setup.result", action = "uninstall", outcome = "ok", message = "" }); break;
+                case "uninstall": state = state with { View = "setup", Injector = new(), Live = new(), Mics = state.Mics.Select(x => x with { Installed = false }).ToArray() }; Emit(new { type = "setup.result", action = "uninstall", outcome = "ok", message = "" }); break;
                 case "app.set":
                     if (m["liveHotkey"] is { } key) settings = settings with { LiveHotkey = key.Deserialize<Hotkey>(Json) };
                     break;

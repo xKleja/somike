@@ -114,6 +114,10 @@ public sealed partial class SoundboardPage
 
     private void OnLoadMore(object sender, RoutedEventArgs e) => LoadOnline(onlinePage + 1);
 
+    // Myinstants answers apps only with an account key, so its sounds may be missing from the list.
+    private void OnBrowserSearch(object sender, RoutedEventArgs e) =>
+        Engine.Send("sb.openLink", new { url = "https://www.myinstants.com/en/search/?name=" + Uri.EscapeDataString(onlineQuery) });
+
     private void OnAddOnline(object sender, RoutedEventArgs e) => AddOnline((SoundItem)((FrameworkElement)sender).DataContext);
     private void OnAddFromMenu(object sender, RoutedEventArgs e) => AddOnline(menuItem!);
     private static void AddOnline(SoundItem item) { if (item.CanAdd) Engine.Send("sb.add", new { id = item.Online!.Id }); }

@@ -154,7 +154,10 @@
                       ItemContainerStyle="{StaticResource TileStyle}" ItemsPanel="{StaticResource TilePanel}" ItemTemplate="{StaticResource TileTemplate}"
                       ScrollViewer.VerticalScrollMode="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled" SizeChanged="OnMoreSizeChanged"
                       ContextRequested="OnContextRequested" KeyDown="OnBoardKeyDown" ContainerContentChanging="OnContainerContentChanging" AutomationProperties.Name="More sounds"/>
-            <HyperlinkButton x:Name="LoadMore" Content="Show more" Click="OnLoadMore" Visibility="Collapsed" Margin="-12,4,0,0"/>
+            <StackPanel Orientation="Horizontal" Margin="-12,4,0,0">
+              <HyperlinkButton x:Name="LoadMore" Content="Show more" Click="OnLoadMore" Visibility="Collapsed"/>
+              <HyperlinkButton x:Name="BrowserSearch" Content="Search Myinstants in the browser" Click="OnBrowserSearch"/>
+            </StackPanel>
           </StackPanel>
         </Grid>
       </GridView.Footer>

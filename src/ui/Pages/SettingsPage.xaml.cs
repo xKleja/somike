@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using CommunityToolkit.WinUI.Controls;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Somike.Engine;
@@ -14,6 +15,7 @@ public sealed record AutoStopChoice(int Minutes, string Text);
 public sealed partial class SettingsPage : Page
 {
     private static EngineClient Engine => App.Current.Engine;
+    private Mic[]? shownMics;
 
     public SettingsPage()
     {
@@ -68,16 +70,29 @@ public sealed partial class SettingsPage : Page
     private void ShowState()
     {
         var state = Engine.State;
-        var mic = state.Mics.FirstOrDefault(m => m.Id == state.MicId);
-        var installed = mic is not null && state.Injector.Installed;
-        MicCard.Header = mic?.Name ?? "No microphone";
-        MicCard.Description = state.Setup.Busy ? state.Setup.Message
-            : installed ? "Somike is set up on this microphone" : mic is not null ? "Somike isn't set up on this microphone yet" : "Connect a microphone to use Somike";
-        MicButton.Content = installed ? "Remove" : "Go to Home";
-        MicButton.Tag = installed;
-        MicCard.IsEnabled = !state.Setup.Busy;
-        RepairCard.IsEnabled = installed && !state.Setup.Busy;
+        ShowMics(state);
+        RepairCard.IsEnabled = state.Injector.Installed && !state.Setup.Busy;
     }
+
+    /// <summary>Every microphone Somike is set up on, and the chosen one even if it is not.</summary>
+    private void ShowMics(EngineState state)
+    {
+        var mics = state.Mics.Where(m => m.Installed || m.Id == state.MicId).ToArray();
+        MicList.IsHitTestVisible = !state.Setup.Busy;
+        if (shownMics is not null && shownMics.SequenceEqual(mics)) return;  // keeps the keyboard focus
+        shownMics = mics;
+        MicList.Children.Clear();
+        foreach (var mic in mics)
+        {
+            var button = new Button { Content = mic.Installed ? "Remove" : "Go to Home" };
+            button.Click += async (_, _) => { if (mic.Installed) await RemoveAsync(mic); else App.Current.Window.Navigate("home"); };
+            MicList.Children.Add(MicCard(mic.Name, mic.Installed ? "Somike is set up on this microphone" : "Somike isn't set up on this microphone yet", button));
+        }
+        if (mics.Length == 0) MicList.Children.Add(MicCard("No microphone", "Connect a microphone to use Somike", null));
+    }
+
+    private static SettingsCard MicCard(string name, string description, Button? button) =>
+        new() { Header = name, Description = description, HeaderIcon = new FontIcon { Glyph = "\uE720" }, Content = button };
 
     private void ShowSetupResult(SetupResult result)
     {
@@ -111,24 +126,18 @@ public sealed partial class SettingsPage : Page
         if (Updates.Available is { } release) await Windows.System.Launcher.LaunchUriAsync(new Uri(release.PageUrl));
     }
 
-    private async void OnMicButton(object sender, RoutedEventArgs e)
+    private async Task RemoveAsync(Mic mic)
     {
-        if (MicButton.Tag is not true) { App.Current.Window.Navigate("home"); return; }
-        if (await SoundDialogs.ConfirmAsync(this, "Remove Somike from this microphone?",
-            $"“{MicCard.Header}” goes back to how it was. Windows asks for permission, and all sound pauses for a moment. Your sounds and settings stay.", "Remove"))
-            Send("uninstall");
+        if (!await SoundDialogs.ConfirmAsync(this, "Remove Somike from this microphone?",
+            $"“{mic.Name}” goes back to how it was. Windows asks for permission, and all sound pauses for a moment. Your sounds and settings stay.", "Remove")) return;
+        SetupNotice.IsOpen = false;
+        Engine.Send("uninstall", new { id = mic.Id });
     }
 
     private async void OnRepair(object sender, RoutedEventArgs e)
     {
         SetupNotice.IsOpen = false;
         await SetupDialog.RepairAsync(XamlRoot);
-    }
-
-    private void Send(string command)
-    {
-        SetupNotice.IsOpen = false;
-        Engine.Send(command);
     }
 
     private void OnOpenLogs(object sender, RoutedEventArgs e) => Engine.Send("openLogs");

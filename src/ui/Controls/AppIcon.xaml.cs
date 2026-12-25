@@ -36,7 +36,8 @@ public sealed partial class AppIcon : UserControl
         Placeholder.Visibility = image is null ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private static BitmapImage? Find(string key)
+    /// <summary>The picture for an <see cref="AudioApp.IconKey"/>, or null while the engine has none.</summary>
+    internal static BitmapImage? Find(string key)
     {
         if (key.Length == 0 || !App.Current.Engine.Icons.TryGetValue(key, out var data)) return null;
         if (Cache.TryGetValue(key, out var known) && known.Data == data) return known.Image;

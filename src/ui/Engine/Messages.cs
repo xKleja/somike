@@ -9,7 +9,7 @@ public sealed record Hotkey(uint Vk = 0, uint Mods = 0, string Label = "")
     [JsonIgnore] public bool IsEmpty => Vk == 0;
 }
 public sealed record SetupProgress(bool Busy = false, string Message = "", bool Error = false);
-public sealed record Mic(string Id, string Name, bool IsDefault = false);
+public sealed record Mic(string Id, string Name, bool IsDefault = false, bool Installed = false);
 public sealed record Injector(bool Installed = false, bool EnhancementsOff = false, bool NeedsUpdate = false,
     bool MicInUse = false, string EffectPack = "");
 public sealed record AudioApp(string Id, string Name, string IconKey = "", bool Running = false, bool Active = false,
@@ -38,7 +38,7 @@ public sealed record Preflight
     public bool EnhancementsOff { get; init; }
     public bool DriverEffect { get; init; }
 }
-public sealed record SetupResult(string Action, string Outcome, string Message = "");
+public sealed record SetupResult(string Action, string Outcome, string Message = "", string Id = "");
 public sealed record VoiceSettings(double GainDb = 0, bool HighPass = false, bool NoiseSuppression = false,
     double Suppression = 1, bool Gate = false, double GateDb = -50, bool Compressor = false, bool Limiter = true);
 public sealed record VoiceState(VoiceSettings Settings, bool Monitor = false, string Test = "off");
