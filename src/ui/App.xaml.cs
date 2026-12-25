@@ -12,6 +12,7 @@ public partial class App : Application
     public static new App Current => (App)Application.Current;
     public EngineClient Engine { get; private set; } = null!;
     public LaunchOptions Options { get; private set; } = new();
+    public AppPreferences Preferences { get; private set; } = new();
     public MainWindow Window { get; private set; } = null!;
 
     public App()
@@ -24,6 +25,7 @@ public partial class App : Application
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
         Options = LaunchOptions.Parse(Environment.GetCommandLineArgs().Skip(1).ToArray());
+        Preferences = AppPreferences.Load(Options.Demo is null ? System.IO.Path.Combine(CrashLog.Folder, "ui.json") : null);
         IEngine engine = Options.Demo is { } scenario ? new DemoEngine(scenario) : new NativeEngine();
         Engine = new EngineClient(engine, DispatcherQueue.GetForCurrentThread());
         Window = new MainWindow();
