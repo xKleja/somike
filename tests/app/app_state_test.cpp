@@ -119,6 +119,7 @@ TEST(AppState, SetupMessages) {
     EXPECT_EQ(result["id"], "{mic}");
     EXPECT_EQ(result["outcome"], "refused");
     EXPECT_EQ(result["message"], "why");
+    EXPECT_EQ(result["restartPc"], false);
 }
 
 TEST(AppState, ParsesTheLiveHotkeyAndTheStrategy) {

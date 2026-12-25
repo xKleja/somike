@@ -19,7 +19,7 @@ only changes.
 | `toast` | `text`, `tone`: `info` or `err` |
 | `app.settings` | `settings`: `liveHotkey` `{vk,mods,label}` (vk 0: none), `liveHotkeyFailed` (another program uses it). Also the answer to every `app.set`, even a refused one |
 | `setup.preflight` | `usingMic`: [names], `playing`: [names], `effectPack`: "" or e.g. "Voice Clarity", `enhancementsOff`, `driverEffect` |
-| `setup.result` | `action`: `install`/`uninstall`, `id`: the microphone, `outcome`: `ok`/`cancelled`/`refused`/`failed`, `message` |
+| `setup.result` | `action`: `install`/`uninstall`, `id`: the microphone, `outcome`: `ok`/`cancelled`/`refused`/`failed`, `message`, `restartPc` |
 | `mic.state` | `settings` `{gainDb,highPass,noiseSuppression,suppression,gate,gateDb,compressor,limiter}`, `monitor`, `test`: `off`/`running`/`noaccess`/`failed` |
 | `mic.meter` | `live,effect,effectMissing,level,output,reduction,speech,gateOpen,suppressing` (dB), ~20/s while `mic.visible` |
 | `sb.library` | `library`: `ready`, `settings` `{micVolume,monitor,monitorVolume,stopHotkey,stopHotkeyFailed}`, `sounds` [`{id,name,emoji,color,volume,durationMs,hotkey,hotkeyFailed,broken,credit}`] |
@@ -52,7 +52,8 @@ should still be heard. `false`: Windows mutes in software, and whether that also
 
 `setup.result`: `ok` means that Windows opened the microphone with the new settings. After `failed` the microphone is as
 it was before, or runs without Somike; `message` says which, and when the PC has to be restarted. `message` is a whole
-text for the user in every case. `ok` can also ask for a restart: another audio service did not come back.
+text for the user in every case. `restartPc` is true when the PC has to be restarted, which can also
+follow `ok`: another audio service did not come back.
 
 `mic.state.test` keeps `noaccess` or `failed` while the engine tries again in the background (after 2, 5, 10, then every
 30 s).

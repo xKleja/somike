@@ -115,12 +115,13 @@ std::string SerializePreflight(const SetupPreflight& p) {
 }
 
 std::string SerializeSetupResult(SetupAction action, std::string_view mic_id, SetupOutcome outcome,
-                                 std::string_view message) {
+                                 std::string_view message, bool restart_pc) {
     return Dump({{"type", "setup.result"},
                  {"action", action == SetupAction::Install ? "install" : "uninstall"},
                  {"id", std::string(mic_id)},
                  {"outcome", ToString(outcome)},
-                 {"message", std::string(message)}});
+                 {"message", std::string(message)},
+                 {"restartPc", restart_pc}});
 }
 
 std::string SerializeVoiceState(const dsp::VoiceParams& p, bool monitoring, MicTestState test) {

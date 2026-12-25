@@ -92,7 +92,8 @@ struct SetupPreflight {
 enum class SetupAction { Install, Uninstall };
 enum class SetupOutcome { Ok, Cancelled, Refused, Failed };
 [[nodiscard]] std::string SerializeSetupResult(SetupAction action, std::string_view mic_id,
-                                               SetupOutcome outcome, std::string_view message);
+                                               SetupOutcome outcome, std::string_view message,
+                                               bool restart_pc = false);
 
 // The "strategy" of a "setup" command, "" if omitted.
 [[nodiscard]] std::string ParseStrategy(std::string_view json);
