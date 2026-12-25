@@ -25,6 +25,7 @@ public sealed partial class MicPage : Page, INotifyPropertyChanged
     // True while the engine state is written into the controls: their events are not the user's.
     private bool applying = true;
     private bool loaded, watching, effectMissing;
+    private XamlRoot? host;
 
     public MicPage()
     {
@@ -36,6 +37,8 @@ public sealed partial class MicPage : Page, INotifyPropertyChanged
             Engine.VoiceChanged += Refresh;
             Engine.Meter += OnMeter;
             WindowVisibleChanged += Refresh;
+            host = XamlRoot;
+            host.Changed += OnHostChanged;
             Refresh();
             GateCard.IsExpanded = Voice.Settings.Gate;
             SuppressionCard.IsExpanded = Voice.Settings.NoiseSuppression;
@@ -47,6 +50,7 @@ public sealed partial class MicPage : Page, INotifyPropertyChanged
             Engine.VoiceChanged -= Refresh;
             Engine.Meter -= OnMeter;
             WindowVisibleChanged -= Refresh;
+            if (host is not null) host.Changed -= OnHostChanged;
             Watch(false);
         };
     }
@@ -60,13 +64,19 @@ public sealed partial class MicPage : Page, INotifyPropertyChanged
 
     /// <summary>
     /// The main window calls this when it is shown, hidden, minimised or restored, whichever page is open.
-    /// Without it the microphone stays open behind a hidden window.
+    /// Hiding is also noticed without it (XamlRoot), minimising may not be.
     /// </summary>
     public static void SetWindowVisible(bool visible)
     {
         if (windowVisible == visible) return;
         windowVisible = visible;
         WindowVisibleChanged?.Invoke();
+    }
+
+    // Also raised for every resize step.
+    private void OnHostChanged(XamlRoot sender, XamlRootChangedEventArgs args)
+    {
+        if (sender.IsHostVisible != watching) Refresh();
     }
 
     private void Refresh()
@@ -79,7 +89,7 @@ public sealed partial class MicPage : Page, INotifyPropertyChanged
         Problem = Voice.Test switch { "noaccess" => NoAccess, "failed" => Failed, _ => effectMissing ? EffectMissing : null };
         PropertyChanged?.Invoke(this, new(null));
         applying = false;
-        Watch(loaded && windowVisible && IsReady);
+        Watch(loaded && windowVisible && IsReady && host is { IsHostVisible: true });
         if (Problem == NoAccess || Problem == Failed) ShowNoLevel("No level right now");
         else AdviceText.Text = advice.Text;
     }
