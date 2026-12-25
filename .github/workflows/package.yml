@@ -23,6 +23,9 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - name: Test the interface's logic
+        run: dotnet test tests-ui/Somike.Tests.csproj --nologo
+
       - name: Build, test and package
         shell: pwsh
         run: ./scripts/publish.ps1 -Installer
