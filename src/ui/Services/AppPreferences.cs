@@ -24,6 +24,8 @@ public sealed partial class AppPreferences : ObservableObject
     /// <summary>Ask GitHub once a day for a newer release. Off until the user turns it on.</summary>
     [ObservableProperty] public partial bool CheckForUpdates { get; set; }
     [ObservableProperty] public partial DateTimeOffset LastUpdateCheck { get; set; }
+    /// <summary>Look up album covers online when a player shares none (tray).</summary>
+    [ObservableProperty] public partial bool FetchCovers { get; set; } = true;
     /// <summary>Turn the app audio off after this many minutes; 0 = never.</summary>
     [ObservableProperty] public partial int AutoStopMinutes { get; set; }
 
