@@ -150,9 +150,7 @@ public sealed partial class HotkeyRecorder : UserControl
         Record.IsChecked = recording;
         IReadOnlyList<string> parts = recording ? HotkeyKeyboard.Modifiers(HeldModifiers())
             : value.IsEmpty ? [] : HotkeyKeyboard.Parts(value.Vk, value.Mods, HotkeyKeyboard.CurrentLayout);
-        Keys.Children.Clear();
-        foreach (var part in parts) Keys.Children.Add(new ContentControl { Content = part, ContentTemplate = (DataTemplate)Resources["KeyTemplate"], IsTabStop = false });
-        Keys.Visibility = parts.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        Keys.Keys = parts;
         Hint.Text = recording ? (parts.Count > 0 ? "…" : "Press keys") : value.IsEmpty ? "Set hotkey" : "";
         Hint.Visibility = Hint.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         Clear.Visibility = value.IsEmpty || recording ? Visibility.Collapsed : Visibility.Visible;
