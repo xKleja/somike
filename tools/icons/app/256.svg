@@ -2,10 +2,10 @@
   <title>Somike app icon</title>
   <defs>
     <linearGradient id="plate" gradientUnits="userSpaceOnUse" x1="60" y1="10" x2="196" y2="246">
-      <stop offset="0" stop-color="#22AEDB"/><stop offset="0.55" stop-color="#1277BE"/><stop offset="1" stop-color="#0B4A98"/>
+      <stop offset="0" stop-color="#22AEDB"/><stop offset="0.55" stop-color="#157DC4"/><stop offset="1" stop-color="#1160B3"/>
     </linearGradient>
-    <linearGradient id="edge" gradientUnits="userSpaceOnUse" x1="128" y1="14" x2="128" y2="120">
-      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.45"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    <linearGradient id="edge" gradientUnits="userSpaceOnUse" x1="128" y1="14" x2="128" y2="242">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.45"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0.16"/>
     </linearGradient>
     <linearGradient id="capsule" gradientUnits="userSpaceOnUse" x1="74" y1="62" x2="108" y2="148">
       <stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#CFE9F8"/>

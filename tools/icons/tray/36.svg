@@ -1,13 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" fill="none" stroke="#000" stroke-width="2.25" stroke-linecap="round">
   <title>Somike tray icon, 36 px</title>
-  <g id="mic" fill="none" stroke="#000" stroke-width="2.25" stroke-linecap="round">
-    <rect x="6.125" y="3.125" width="8.75" height="17.75" rx="4.375"/>
-    <path d="M1.125 14.125V18.5A9.375 9.375 0 0 0 19.875 18.5V14.125M10.5 29V32.875"/>
-  </g>
-  <g id="fill" fill="#000" display="none"><rect x="6.125" y="3.125" width="8.75" height="17.75" rx="4.375"/></g>
-  <g id="bars" fill="none" stroke="#000" stroke-width="2.25" stroke-linecap="round"><path d="M26.125 13.125V22.875M30.125 8.125V27.875M34.125 13.125V22.875"/></g>
-  <g id="mark" fill="none" stroke="#000" stroke-width="4" stroke-linecap="round" display="none">
-    <path d="M29 9V19"/>
-    <circle cx="29" cy="27" r="2" fill="#000" stroke="none"/>
-  </g>
+  <g id="holder"><path d="M1.125 14.125V18.5A9.375 9.375 0 0 0 19.875 18.5V14.125M10.5 29V32.875"/></g>
+  <g id="capsule"><rect x="6.125" y="3.125" width="8.75" height="17.75" rx="4.375"/></g>
+  <g id="bars" stroke-width="2.25"><path d="M26.125 13.125V22.875M30.125 8.125V27.875M34.125 13.125V22.875"/></g>
+  <g id="core" fill="#000" stroke="none" display="none"><rect x="7" y="2" width="7" height="20" rx="3.5"/></g>
+  <g id="solid" fill="#000" stroke="none" display="none"><rect x="5" y="2" width="11" height="20" rx="5.5"/></g>
+  <g id="dots" stroke-width="2.25" display="none"><path d="M26.125 17.125V18.875M30.125 17.125V18.875M34.125 17.125V18.875"/></g>
+  <g id="mark" display="none"><path d="M30.125 8.125V21.875M30.125 27.125V27.126"/></g>
 </svg>

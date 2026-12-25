@@ -41,8 +41,9 @@ internal sealed class Svg
     public Drawing Draw(params string[] groups)
     {
         var result = new DrawingGroup();
+        var inherited = new Style(Text(root, "fill") ?? "#000", Text(root, "stroke") ?? "none", Number(root, "stroke-width", 0, 1), Text(root, "stroke-linecap") ?? "butt");
         foreach (var e in root.Elements().Where(e => e.Name.LocalName is not ("defs" or "title")))
-            if (groups.Length == 0 || groups.Contains(Text(e, "id"))) result.Children.Add(Draw(e, new("#000", "none", 1, "butt")));
+            if (groups.Length == 0 || groups.Contains(Text(e, "id"))) result.Children.Add(Draw(e, inherited));
         return result;
     }
 

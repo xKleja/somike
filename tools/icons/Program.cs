@@ -21,12 +21,22 @@ internal static class Program
         Coverage Tray(int size, string state)
         {
             var picture = new DrawingGroup();
-            picture.Children.Add(tray[size].Draw(state switch { "live" => ["mic", "fill", "bars"], "waiting" => ["mic", "mark"], _ => ["mic"] }));
-            // Windows dims the unused waves of its volume icon the same way.
-            if (state == "idle") picture.Children.Add(new DrawingGroup { Opacity = 0.45, Children = { tray[size].Draw("bars") } });
+            picture.Children.Add(tray[size].Draw(state switch
+            {
+                // Two rejected versions, kept for the comparison sheet.
+                "live-solid" => ["holder", "solid", "bars"],
+                "live" => ["holder", "core", "bars"],
+                "live-bars" => ["holder", "capsule", "bars"],
+                "waiting" => ["holder", "capsule", "dots"],
+                "problem" => ["holder", "capsule", "mark"],
+                _ => ["holder", "capsule"],
+            }));
+            // Windows dims the unused waves of its volume icon the same way. Dark on light needs more to look as strong:
+            // both values give a contrast of about 4.4 : 1.
+            if (state is "idle" or "idlelight") picture.Children.Add(new DrawingGroup { Opacity = Sheet.IdleStrength(state == "idlelight"), Children = { tray[size].Draw("bars") } });
             return Coverage.Of(picture, size);
         }
-        foreach (var state in new[] { "Idle", "Live", "Waiting" })
+        foreach (var state in new[] { "Idle", "IdleLight", "Waiting", "Live", "Problem" })
             Ico.Save(Path.Combine(assets, $"Tray{state}.ico"), [.. sizes.Select(s => Ico.Tint(Tray(s, state.ToLowerInvariant())))]);
 
         int[] appSizes = [16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 72, 80, 96, 256];

@@ -19,10 +19,25 @@ internal static class Sheet
         [("E720 microphone", '\uE720', true, 0.3), ("E767 volume", '\uE767', true, 0.5), ("E701 Wi-Fi", '\uE701', false, 0.5), ("E83F battery", '\uE83F', true, 0.5)];
     private static readonly Color Dark = Color.FromRgb(0x1C, 0x1C, 0x1C), Light = Color.FromRgb(0xEE, 0xF1, 0xF5);
 
+    /// <summary>The colours Windows draws its own tray icons in.</summary>
+    private static readonly Color DarkInk = Colors.White, LightInk = Color.FromRgb(0x1A, 0x1A, 0x1A);
+
+    public static double IdleStrength(bool light) => light ? 0.60 : 0.45;
+
+    /// <summary>WCAG contrast of ink at this strength on a background.</summary>
+    private static double Contrast(Color back, Color ink, double strength)
+    {
+        double Mix(byte b, byte i) => (b + (i - b) * strength) / 255;
+        double Linear(double c) => c <= 0.04045 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
+        double Light(double r, double g, double b) => 0.2126 * Linear(r) + 0.7152 * Linear(g) + 0.0722 * Linear(b) + 0.05;
+        double one = Light(back.R / 255.0, back.G / 255.0, back.B / 255.0), two = Light(Mix(back.R, ink.R), Mix(back.G, ink.G), Mix(back.B, ink.B));
+        return Math.Max(one, two) / Math.Min(one, two);
+    }
+
     public static void Save(string folder, Func<int, string, Coverage> ours)
     {
         var rows = Sizes.Select(size => Native.Select(n => (n.Name, Image: Coverage.OfGlyph(n.Glyph, size), n.Vertical, n.At))
-            .Concat(new[] { "idle", "live", "waiting" }.Select(s => (Name: $"Somike {s}", Image: ours(size, s), Vertical: true, At: s == "live" ? 0.47 : 0.3))).ToArray()).ToArray();
+            .Concat(new[] { "idle", "idlelight", "waiting", "live", "problem", "live-solid", "live-bars" }.Select(s => (Name: $"Somike {s}", Image: ours(size, s), Vertical: true, At: 0.47))).ToArray()).ToArray();
 
         var table = new StringBuilder("| px | glyph | left | top | right | bottom | width | height | stroke px | stroke / em | ink | solid pixels |\n|---|---|---|---|---|---|---|---|---|---|---|---|\n");
         foreach (var row in rows)
@@ -33,6 +48,7 @@ internal static class Sheet
                 table.AppendLine(string.Create(CultureInfo.InvariantCulture,
                     $"| {g.Image.Size} | {g.Name} | {ink.Left:0.0} | {ink.Top:0.0} | {ink.Right:0.0} | {ink.Bottom:0.0} | {ink.Width:0.0} | {ink.Height:0.0} | {(stroke > g.Image.Size * 0.15 ? "filled | " : $"{stroke:0.00} | 1/{g.Image.Size / stroke:0.0}")} | {ink.Weight / g.Image.Size / g.Image.Size:P1} | {Solid(g.Image):P0} |"));
             }
+        table.AppendLine(string.Create(CultureInfo.InvariantCulture, $"\nContrast of the idle bars with the taskbar: dark {Contrast(Dark, DarkInk, IdleStrength(false)):0.0} : 1, light {Contrast(Light, LightInk, IdleStrength(true)):0.0} : 1"));
         Directory.CreateDirectory(folder);
         File.WriteAllText(Path.Combine(folder, "measure.md"), table.ToString());
 
@@ -46,7 +62,7 @@ internal static class Sheet
         {
             var y = 0;
             foreach (var row in rows)
-                foreach (var (back, fore) in new[] { (Dark, Colors.White), (Light, Color.FromRgb(0x1A, 0x1A, 0x1A)) })
+                foreach (var (back, fore) in new[] { (Dark, DarkInk), (Light, LightInk) })
                 {
                     var size = row[0].Image.Size;
                     var band = size * (Zoom + 1) + caption + gap * 2;

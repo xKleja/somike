@@ -2,7 +2,7 @@
   <title>Somike app icon, 32 px</title>
   <defs>
     <linearGradient id="plate" gradientUnits="userSpaceOnUse" x1="6.4" y1="0" x2="25.6" y2="32">
-      <stop offset="0" stop-color="#1FA6D6"/><stop offset="1" stop-color="#0B4F9E"/>
+      <stop offset="0" stop-color="#1FA6D6"/><stop offset="1" stop-color="#1262B5"/>
     </linearGradient>
   </defs>
   <rect x="1" y="1" width="30" height="30" rx="5.5" fill="url(#plate)"/>
