@@ -98,6 +98,8 @@ void EngineSession::HandleCommand(const std::string& json) {
         SetUiVisible(*command->flag);
     } else if (cmd == "selectSource") {
         controller_.SelectSource(id);
+    } else if (cmd == "forgetSource") {
+        controller_.ForgetSource(id);
     } else if (cmd == "selectMic") {
         controller_.SelectMicrophone(id);
     } else if (cmd == "setLive" && command->flag) {

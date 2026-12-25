@@ -33,6 +33,25 @@ TEST(ProcessTree, StopsAtADifferentExecutable) {
 
 TEST(ProcessTree, UnknownPidResolvesToItself) { EXPECT_EQ(FindAppRoot(kTree, 4242), 4242u); }
 
+TEST(ProcessTree, HelpersCountForTheAppBehindThem) {
+    const std::vector<ProcessEntry> tree = {
+        {1000, 4, L"explorer.exe"},
+        {10, 1000, L"WhatsApp.exe"},
+        {11, 10, L"msedgewebview2.exe"},
+        {12, 11, L"msedgewebview2.exe"},
+        {20, 1000, L"MSEdgeWebView2.exe"},  // started by the shell
+        {30, 999, L"msedgewebview2.exe"},   // its owner is gone
+        {40, 1000, L"Spotify.exe"},
+        {41, 40, L"Spotify.exe"},
+    };
+    EXPECT_EQ(FindHostApp(tree, 12).pid, 10u);
+    EXPECT_EQ(FindHostApp(tree, 12).executable, L"WhatsApp.exe");
+    EXPECT_EQ(FindHostApp(tree, 20).pid, 0u);
+    EXPECT_EQ(FindHostApp(tree, 30).pid, 0u);
+    EXPECT_EQ(FindHostApp(tree, 41).pid, 40u);
+    EXPECT_EQ(FindHostApp(tree, 4242).pid, 4242u);  // started after the snapshot
+}
+
 TEST(ProcessTree, SurvivesParentCycles) {
     // PID reuse can produce cycles in a snapshot.
     const std::vector<ProcessEntry> cycle = {{10, 11, L"a.exe"}, {11, 10, L"a.exe"}};

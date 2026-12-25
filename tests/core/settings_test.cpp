@@ -43,6 +43,39 @@ TEST(Settings, GainIsClamped) {
     EXPECT_FLOAT_EQ(ParseSettings("inject_gain=-1").inject_gain, 0.0f);
 }
 
+TEST(Settings, NothingChosenIsNotAllSystemAudio) {
+    EXPECT_TRUE(ParseSettings("source=\ninject_gain=0.50\n").source_executable.empty());
+    Settings settings;
+    settings.source_executable = kSystemAudio;
+    EXPECT_EQ(ParseSettings(SerializeSettings(settings)).source_executable, kSystemAudio);
+}
+
+TEST(Settings, RecentAppsRoundTrip) {
+    Settings original;
+    original.recent = {{L"Spotify.exe", L"Spotify Ü", L"C:\\Apps\\Spotify.exe"}, {L"game.exe", L"", L""}};
+    EXPECT_EQ(ParseSettings(SerializeSettings(original)), original);
+    original.recent[0].name = L"a|b\nsource=x";  // cannot break the file
+    const Settings parsed = ParseSettings(SerializeSettings(original));
+    EXPECT_EQ(parsed.recent[0].name, L"a b source=x");
+    EXPECT_TRUE(parsed.source_executable.empty());
+    EXPECT_TRUE(ParseSettings("recent=nonsense\nrecent=|name|path\n").recent.empty());
+}
+
+TEST(Settings, RememberedAppsAreOrderedUniqueAndLimited) {
+    std::vector<RecentApp> recent;
+    for (int i = 0; i < 12; ++i) {
+        EXPECT_TRUE(RememberApp(recent, {L"app" + std::to_wstring(i) + L".exe", L"App", L""}));
+    }
+    ASSERT_EQ(recent.size(), kMaxRecentApps);
+    EXPECT_EQ(recent.front().executable, L"app11.exe");
+    EXPECT_TRUE(RememberApp(recent, {L"APP8.exe", L"Newer name", L"D:\\app8.exe"}));
+    EXPECT_EQ(recent.size(), kMaxRecentApps);
+    EXPECT_EQ(recent.front().name, L"Newer name");
+    EXPECT_FALSE(RememberApp(recent, recent.front()));
+    EXPECT_TRUE(ForgetApp(recent, L"app8.EXE"));
+    EXPECT_FALSE(ForgetApp(recent, L"app8.exe"));
+}
+
 TEST(Settings, EmptyTextYieldsDefaults) {
     EXPECT_EQ(ParseSettings(""), Settings{});
 }

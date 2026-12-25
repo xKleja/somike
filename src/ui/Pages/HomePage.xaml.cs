@@ -5,6 +5,7 @@ using System.Linq;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Somike.Engine;
 using Somike.Services;
 
@@ -104,6 +105,18 @@ public sealed partial class HomePage : Page, INotifyPropertyChanged
     private void OnVolume(double percent) => Engine.Send("setGain", new { value = percent / 100 });
     private void OnSoundboard(object sender, RoutedEventArgs e) => App.Current.Window.Navigate("soundboard");
     private void OnResetVolume(object sender, RoutedEventArgs e) => Volume.Reset();
+
+    /// <summary>Remembered apps can be taken off the list while they are closed.</summary>
+    private void OnAppMenu(UIElement sender, ContextRequestedEventArgs e)
+    {
+        var row = (e.OriginalSource as ListViewItem)?.Content as AppRow ?? (e.OriginalSource as FrameworkElement)?.DataContext as AppRow;
+        if (row is null || row.App.Running || row.App.System) return;
+        var remove = new MenuFlyoutItem { Text = "Remove from the list", Icon = new FontIcon { Glyph = "\uE74D" } };
+        remove.Click += (_, _) => Engine.Send("forgetSource", new { id = row.Id });
+        var menu = new MenuFlyout { Items = { remove } };
+        if (e.TryGetPosition(Apps, out var point)) menu.ShowAt(Apps, point); else menu.ShowAt((FrameworkElement)e.OriginalSource);
+        e.Handled = true;
+    }
 
     private void OnAppSelected(object sender, SelectionChangedEventArgs e)
     {

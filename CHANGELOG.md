@@ -25,6 +25,8 @@ new: a native Windows 11 app that lives next to the clock.
 - Before Somike is set up on a microphone, it shows which calls and games are running, because Windows sound stops for a
   second. It also finds Windows effect packs such as Voice Clarity that keep Somike from running.
 - A warning when you pick an app that plays other people's voices, such as Discord: they would hear themselves.
+- The apps you choose stay in the list while they are closed. Somike waits for them and never switches to another app or
+  to all system audio by itself. Helper programs such as Edge WebView2 are shown as the app they belong to.
 - Settings for the hotkey, the theme, starting with Windows and turning off after some time.
 - Once a day Somike asks GitHub for a newer version and tells you about it. It downloads nothing, and you can switch
   this off.

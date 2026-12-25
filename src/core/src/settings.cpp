@@ -75,6 +75,24 @@ std::string SerializeHotkey(const Hotkey& hotkey) {
     return std::to_string(hotkey.vk) + "," + std::to_string(hotkey.mods) + "," + hotkey.label;
 }
 
+// "executable|name|path": a file name or path cannot contain '|'.
+void ParseRecent(std::string_view value, std::vector<RecentApp>& recent) {
+    const auto first = value.find('|');
+    const auto second = first == std::string_view::npos ? first : value.find('|', first + 1);
+    if (second == std::string_view::npos || first == 0 || recent.size() >= kMaxRecentApps) {
+        return;
+    }
+    recent.push_back({text::FromUtf8(value.substr(0, first)),
+                      text::FromUtf8(value.substr(first + 1, second - first - 1)),
+                      text::FromUtf8(value.substr(second + 1))});
+}
+
+std::string Field(const std::wstring& value) {
+    std::string text = text::ToUtf8(value);
+    std::replace_if(text.begin(), text.end(), [](char c) { return c == '|' || c == '\r' || c == '\n'; }, ' ');
+    return text;
+}
+
 const char* Bool(bool value) { return value ? "true" : "false"; }
 
 std::string Fixed(float value, int decimals) {
@@ -105,6 +123,8 @@ Settings ParseSettings(std::string_view text) {
 
         if (key == "source") {
             settings.source_executable = text::FromUtf8(value);
+        } else if (key == "recent") {
+            ParseRecent(value, settings.recent);
         } else if (key == "microphone") {
             settings.microphone_id = text::FromUtf8(value);
         } else if (key == "inject_gain") {
@@ -138,6 +158,9 @@ Settings ParseSettings(std::string_view text) {
 std::string SerializeSettings(const Settings& settings) {
     std::string text = "# Somike settings\n";
     text += "source=" + text::ToUtf8(settings.source_executable) + "\n";
+    for (const RecentApp& app : settings.recent) {
+        text += "recent=" + Field(app.executable) + "|" + Field(app.name) + "|" + Field(app.image_path) + "\n";
+    }
     text += "microphone=" + text::ToUtf8(settings.microphone_id) + "\n";
     text += "inject_gain=" + Fixed(settings.inject_gain, 2) + "\n";
     text += std::string("mute_microphone=") + Bool(settings.mute_microphone) + "\n";
@@ -152,6 +175,24 @@ std::string SerializeSettings(const Settings& settings) {
     text += std::string("voice_limiter=") + Bool(v.limiter) + "\n";
     text += "live_hotkey=" + SerializeHotkey(settings.live_hotkey) + "\n";
     return text;
+}
+
+bool RememberApp(std::vector<RecentApp>& recent, const RecentApp& app) {
+    if (app.executable.empty() || (!recent.empty() && recent.front() == app)) {
+        return false;
+    }
+    ForgetApp(recent, app.executable);
+    recent.insert(recent.begin(), app);
+    if (recent.size() > kMaxRecentApps) {
+        recent.resize(kMaxRecentApps);
+    }
+    return true;
+}
+
+bool ForgetApp(std::vector<RecentApp>& recent, std::wstring_view executable) {
+    return std::erase_if(recent, [&](const RecentApp& app) {
+               return text::EqualsIgnoreCase(app.executable, executable);
+           }) != 0;
 }
 
 std::wstring DefaultSettingsPath() {

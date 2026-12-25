@@ -45,20 +45,20 @@
               <pages:SetupMicPicker x:Name="MicPicker" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="3" HorizontalAlignment="Left" VerticalAlignment="Center" ToolTipService.ToolTip="Choose the same one in your call or game"/>
               <ToggleSwitch x:Name="SendVoice" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="3" HorizontalAlignment="Right" MinWidth="0" OnContent="Send my voice too" OffContent="Send my voice too"
                             IsOn="{x:Bind View.SendVoice, Mode=OneWay}" Toggled="OnSendVoice" SizeChanged="OnSpaceChanged" AutomationProperties.Name="Send my voice too"
-                            ToolTipService.ToolTip="While Somike is sending, others hear only the app"/>
+                            ToolTipService.ToolTip="When off, others hear only the app while you send it"/>
             </Grid>
           </Grid>
         </Border>
 
         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" Margin="0,16,0,4">
           <TextBlock Text="App to send" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level2"/>
-          <TextBlock Grid.Column="1" Text="Apps appear here once they play sound." Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+          <TextBlock Grid.Column="1" Text="Apps appear once they play sound. The ones you use stay." Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                      VerticalAlignment="Bottom" HorizontalAlignment="Right" TextWrapping="Wrap"/>
         </Grid>
         <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
                 CornerRadius="{ThemeResource ControlCornerRadius}">
           <!-- Six and a half rows: the page never grows with the list, and the cut row shows there is more. -->
-          <ListView x:Name="Apps" ItemsSource="{x:Bind Rows}" SelectionMode="Single" SingleSelectionFollowsFocus="False" SelectionChanged="OnAppSelected"
+          <ListView x:Name="Apps" ItemsSource="{x:Bind Rows}" SelectionMode="Single" SingleSelectionFollowsFocus="False" SelectionChanged="OnAppSelected" ContextRequested="OnAppMenu"
                     Padding="0,2" MaxHeight="234" AutomationProperties.Name="App">
             <ListView.ItemContainerStyle>
               <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">

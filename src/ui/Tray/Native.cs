@@ -97,6 +97,7 @@ internal static unsafe partial class Native
     [LibraryImport("user32")] public static partial uint GetWindowThreadProcessId(nint window, out uint process);
     [LibraryImport("user32")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool AllowSetForegroundWindow(uint process);
     [LibraryImport("user32")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool SetForegroundWindow(nint window);
+    [LibraryImport("user32")] public static partial nint GetForegroundWindow();
     [LibraryImport("user32")] public static partial uint GetDpiForWindow(nint window);
     [LibraryImport("user32")] public static partial int GetSystemMetricsForDpi(int index, uint dpi);
     [LibraryImport("user32")] public static partial uint GetSysColor(int index);

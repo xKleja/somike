@@ -51,6 +51,43 @@ DWORD FindAppRoot(const std::vector<ProcessEntry>& processes, DWORD pid) {
     }
 }
 
+HostApp FindHostApp(const std::vector<ProcessEntry>& processes, DWORD pid) {
+    static constexpr std::wstring_view kHelpers[] = {
+        L"msedgewebview2.exe", L"steamwebhelper.exe", L"qtwebengineprocess.exe",
+        L"cefsharp.browsersubprocess.exe", L"epicwebhelper.exe",
+    };
+    // Parents that start programs but are not the app behind a sound.
+    static constexpr std::wstring_view kSystem[] = {
+        L"explorer.exe", L"svchost.exe", L"services.exe", L"sihost.exe", L"runtimebroker.exe",
+        L"wininit.exe",  L"winlogon.exe",
+    };
+    const auto is_one_of = [](const auto& names, const std::wstring& executable) {
+        return std::any_of(std::begin(names), std::end(names),
+                           [&](std::wstring_view name) { return text::EqualsIgnoreCase(name, executable); });
+    };
+    const auto find = [&](DWORD wanted) {
+        return std::find_if(processes.begin(), processes.end(),
+                            [&](const ProcessEntry& entry) { return entry.pid == wanted; });
+    };
+    // Helpers inside helpers are rare; the limit only guards against cycles.
+    for (int depth = 0; depth < 4; ++depth) {
+        const DWORD root = FindAppRoot(processes, pid);
+        const auto entry = find(root);
+        if (entry == processes.end()) {
+            return {pid, {}};
+        }
+        if (!is_one_of(kHelpers, entry->executable)) {
+            return {root, entry->executable};
+        }
+        const auto parent = find(entry->parent_pid);
+        if (parent == processes.end() || is_one_of(kSystem, parent->executable)) {
+            break;
+        }
+        pid = parent->pid;
+    }
+    return {};
+}
+
 DWORD FindAppRootByExecutable(const std::vector<ProcessEntry>& processes,
                               const std::wstring& executable) {
     DWORD fallback = 0;

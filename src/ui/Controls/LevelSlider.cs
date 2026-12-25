@@ -22,7 +22,7 @@ public sealed partial class LevelSlider : Slider
         // Implicit styles are not applied to subclasses: without this it gets the old Windows 10 look.
         Style = (Style)Application.Current.Resources["DefaultSliderStyle"];
         var queue = DispatcherQueue.GetForCurrentThread();
-        send = Timer(queue, 40, () => { if (unsent && (SendWhileDragging || !held)) Flush(); });
+        send = Timer(queue, 40, () => { if (unsent) Flush(); });
         settle = Timer(queue, 400, ApplyEngineValue);
         ValueChanged += OnValueChanged;
         // The slider marks pointer events as handled.
@@ -41,8 +41,6 @@ public sealed partial class LevelSlider : Slider
     /// <summary>The value that changes nothing: 100 % or 0 dB.</summary>
     public double Neutral { get; set; }
 
-    /// <summary>False: a drag is sent once, when it ends.</summary>
-    public bool SendWhileDragging { get; set; } = true;
 
     public double EngineValue
     {
@@ -63,7 +61,7 @@ public sealed partial class LevelSlider : Slider
         if (held && Value != Neutral && Math.Abs(Value - Neutral) <= SnapRange) { Value = Neutral; return; }
         unsent = true;
         settle.Start();
-        if (!send.IsRunning && (SendWhileDragging || !held)) Flush();
+        if (!send.IsRunning) Flush();
     }
 
     private void Flush()

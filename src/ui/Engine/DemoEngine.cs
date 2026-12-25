@@ -53,6 +53,7 @@ public sealed class DemoEngine : IEngine
                 new("chrome.exe", "Google Chrome", "chrome.exe", true, true),
                 new("cod.exe", "Call of Duty", "cod.exe", true),
                 new("discord.exe", "Discord", "discord.exe", true, VoiceChat: true),
+                new("vlc.exe", "VLC media player"),
                 new("system", "All system audio", Running: true, Active: true, System: true),
             ],
             SourceId = "spotify.exe",
@@ -103,6 +104,7 @@ public sealed class DemoEngine : IEngine
                 case "ui.visible": visible = B("value"); return;
                 case "mic.visible": micVisible = B("value"); voice = voice with { Test = micVisible ? micTest : "off", Monitor = false }; break;
                 case "selectSource": state = state with { SourceId = S("id") }; break;
+                case "forgetSource": state = state with { Sources = state.Sources.Where(a => a.Id != S("id")).ToArray(), SourceId = state.SourceId == S("id") ? "" : state.SourceId }; break;
                 case "selectMic": state = state with { MicId = S("id") }; break;
                 case "setLive": state = state with { Live = B("value") ? new(true, "live") : new() }; break;
                 case "toggleLive": state = state with { Live = state.Live.On ? new() : new(true, "live") }; break;

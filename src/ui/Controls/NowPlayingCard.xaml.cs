@@ -13,8 +13,8 @@ using Somike.Services;
 namespace Somike.Controls;
 
 /// <summary>
-/// What is playing, with previous, play or pause, next and seeking. Collapsed when nothing is. It listens to
-/// Windows, and looks for missing covers, only while it is on screen.
+/// What is playing, with previous, play or pause and next. It listens to Windows, and looks for missing covers, only
+/// while it is on screen.
 /// </summary>
 public sealed partial class NowPlayingCard : UserControl
 {
@@ -23,7 +23,6 @@ public sealed partial class NowPlayingCard : UserControl
     private static EngineClient Engine => App.Current.Engine;
 
     private readonly INowPlayingSource source;
-    private readonly DispatcherQueueTimer clock;
     private NowPlayingTrack? track;
     private SongKey? song;
     private byte[]? shownCover;
@@ -36,10 +35,10 @@ public sealed partial class NowPlayingCard : UserControl
         InitializeComponent();
         var queue = DispatcherQueue.GetForCurrentThread();
         source = App.Current.Options.Demo is { } scenario ? new NowPlayingDemo(scenario) : new NowPlayingWindows(queue);
-        clock = queue.CreateTimer();
-        clock.Interval = TimeSpan.FromMilliseconds(500);
-        clock.Tick += (_, _) => ShowPosition();
     }
+
+    public bool HasTrack => track is not null;
+    public event Action? HasTrackChanged;
 
     /// <summary>Look for missing album covers online. Off until the owner passes the user's preference.</summary>
     public bool FetchCovers { get; set; }
@@ -62,7 +61,6 @@ public sealed partial class NowPlayingCard : UserControl
             Engine.StateChanged -= OnState;
             source.Changed -= Refresh;
             source.Stop();
-            clock.Stop();
             CancelLookup();
         }
     }
@@ -71,17 +69,19 @@ public sealed partial class NowPlayingCard : UserControl
 
     private void Refresh()
     {
+        var had = HasTrack;
         track = source.Track;
-        Visibility = track is null ? Visibility.Collapsed : Visibility.Visible;
-        if (track is null) { clock.Stop(); CancelLookup(); song = null; ShowCover(null); return; }
+        if (had != HasTrack) HasTrackChanged?.Invoke();
+        if (track is null) { CancelLookup(); song = null; ShowCover(null); return; }
 
         SetText(TitleText, track.Title);
         SetText(ArtistText, track.Artist);
         SetText(AppText, track.AppName);
+        PlayerIcon.Source = new AudioApp(track.Executable, track.AppName, track.Executable);
         PreviousButton.IsEnabled = track.CanPrevious;
         PlayButton.IsEnabled = track.CanPlayPause;
         NextButton.IsEnabled = track.CanNext;
-        PlayGlyph.Glyph = track.IsPlaying ? "\uE769" : "\uE768";
+        PlayGlyph.Glyph = track.IsPlaying ? "\uF8AE" : "\uF5B0";
         var action = track.IsPlaying ? "Pause" : "Play";
         if (AutomationProperties.GetName(PlayButton) != action)
         {
@@ -89,20 +89,7 @@ public sealed partial class NowPlayingCard : UserControl
             ToolTipService.SetToolTip(PlayButton, action);
         }
 
-        var known = track.Length > TimeSpan.Zero;
-        Seek.Visibility = known && track.CanSeek ? Visibility.Visible : Visibility.Collapsed;
-        Progress.Visibility = known && !track.CanSeek ? Visibility.Visible : Visibility.Collapsed;
-        Seek.Maximum = Progress.Maximum = Math.Max(track.Length.TotalSeconds, 1);
-        ShowPosition();
-        if (known && track.IsPlaying) clock.Start(); else clock.Stop();
         RefreshCover();
-    }
-
-    private void ShowPosition()
-    {
-        if (track is null) return;
-        var seconds = track.PositionNow.TotalSeconds;
-        if (track.CanSeek) Seek.EngineValue = seconds; else Progress.Value = seconds;
     }
 
     private void RefreshCover()
@@ -136,7 +123,7 @@ public sealed partial class NowPlayingCard : UserControl
         lookup = null;
     }
 
-    /// <summary>Fades to the picture, or to the symbol behind it.</summary>
+    /// <summary>The picture, or a neutral symbol.</summary>
     private async void ShowCover(byte[]? data)
     {
         if (ReferenceEquals(data, shownCover)) return;
@@ -146,21 +133,18 @@ public sealed partial class NowPlayingCard : UserControl
         if (data is not null)
         {
             // The stream must outlive decoding, so it is not disposed here.
-            image = new() { DecodePixelHeight = 80, DecodePixelType = DecodePixelType.Logical };
+            image = new() { DecodePixelHeight = 40, DecodePixelType = DecodePixelType.Logical };
             try { await image.SetSourceAsync(new MemoryStream(data).AsRandomAccessStream()); }
             catch (Exception) { image = null; }  // not a picture: WIC reports many different errors
             if (version != coverVersion) return;
         }
-        var (next, last) = CoverA.Opacity > 0 ? (CoverB, CoverA) : (CoverA, CoverB);
-        next.Source = image;
-        next.Opacity = image is null ? 0 : 1;
-        last.Opacity = 0;
+        Cover.Source = image;
+        NoCover.Visibility = image is null ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private async void OnPrevious(object sender, RoutedEventArgs e) => await source.PreviousAsync();
     private async void OnPlayPause(object sender, RoutedEventArgs e) => await source.PlayPauseAsync();
     private async void OnNext(object sender, RoutedEventArgs e) => await source.NextAsync();
-    private async void OnSeek(double seconds) => await source.SeekAsync(TimeSpan.FromSeconds(seconds));
 
     private static void SetText(TextBlock block, string text)
     {

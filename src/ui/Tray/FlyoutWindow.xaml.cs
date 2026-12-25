@@ -27,6 +27,7 @@ public sealed partial class FlyoutWindow : Window
     private const double FlyoutWidth = 360, FlyoutMargin = 12;
     private const int OffScreen = -30000;
     private readonly EngineClient engine = App.Current.Engine;
+    private readonly MediaWindow media;
     private NativeRect anchor;
     private DateTimeOffset closedAt, volumeChangedAt;
     private bool filling, prepared;
@@ -38,9 +39,23 @@ public sealed partial class FlyoutWindow : Window
         presenter.IsAlwaysOnTop = true;
         AppWindow.SetPresenter(presenter);
         AppWindow.IsShownInSwitchers = false;
-        Activated += (_, e) => { if (e.WindowActivationState == WindowActivationState.Deactivated && AppWindow.Position.X != OffScreen) Dismiss(); };
+        media = new MediaWindow(Dismiss);
+        media.Card.HasTrackChanged += () => { if (AppWindow.IsVisible) Place(); };
+        Activated += OnActivated;
+        media.Activated += OnActivated;
         // Alt+F4 hides it like any other way out.
         AppWindow.Closing += (_, e) => { e.Cancel = true; Dismiss(); };
+    }
+
+    /// <summary>A click outside closes both panels; going from one to the other does not.</summary>
+    private void OnActivated(object sender, WindowActivatedEventArgs e)
+    {
+        if (e.WindowActivationState != WindowActivationState.Deactivated || AppWindow.Position.X == OffScreen) return;
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            var front = Native.GetForegroundWindow();
+            if (front != WinRT.Interop.WindowNative.GetWindowHandle(this) && front != media.Handle) Dismiss();
+        });
     }
 
     public bool IsOpen { get; private set; }
@@ -53,17 +68,19 @@ public sealed partial class FlyoutWindow : Window
         prepared = true;
         Fill();
         AppWindow.MoveAndResize(new RectInt32(OffScreen, OffScreen, 540, 480));
+        media.AppWindow.MoveAndResize(new RectInt32(OffScreen, OffScreen, 540, 320));
         AppWindow.Show(false);
-        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => { if (!IsOpen) AppWindow.Hide(); });
+        media.AppWindow.Show(false);
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => { if (!IsOpen) { AppWindow.Hide(); media.AppWindow.Hide(); } });
         _ = LearnSongAsync();
     }
 
-    /// <summary>Asks once what is playing, so that the flyout opens in its final height.</summary>
+    /// <summary>Asks once what is playing, so that the media card is there from the first moment.</summary>
     private async Task LearnSongAsync()
     {
-        NowPlaying.SetActive(true);
+        media.Card.SetActive(true);
         await Task.Delay(1000);
-        if (!IsOpen) NowPlaying.SetActive(false);
+        if (!IsOpen) media.Card.SetActive(false);
     }
 
     internal void Open(NativeRect icon, bool byKeyboard)
@@ -77,6 +94,7 @@ public sealed partial class FlyoutWindow : Window
             if (!IsOpen) return;
             Place();
             AppWindow.Show(!App.Current.Options.Hidden);
+            Place();
             if (App.Current.Options.Hidden) return;
             Native.SetForegroundWindow(WinRT.Interop.WindowNative.GetWindowHandle(this));
             (ControlsPanel.Visibility == Visibility.Visible ? StartButton : SetupButton).Focus(byKeyboard ? FocusState.Keyboard : FocusState.Programmatic);
@@ -91,6 +109,7 @@ public sealed partial class FlyoutWindow : Window
         closedAt = DateTimeOffset.Now;
         AppPicker.IsDropDownOpen = false;
         AppWindow.Hide();
+        media.AppWindow.Hide();
         SetOpen(false);
     }
 
@@ -110,8 +129,8 @@ public sealed partial class FlyoutWindow : Window
             engine.IconsChanged -= FillApps;
             engine.Level -= OnLevel;
         }
-        NowPlaying.FetchCovers = open && App.Current.Preferences.FetchCovers;
-        NowPlaying.SetActive(open);
+        media.Card.FetchCovers = open && App.Current.Preferences.FetchCovers;
+        media.Card.SetActive(open);
         App.Current.UpdateVisibility();
     }
 
@@ -122,9 +141,14 @@ public sealed partial class FlyoutWindow : Window
         int Pixels(double value) => (int)Math.Ceiling(value * screen.Scale);
         // The window is a little larger than its content: it has a border.
         int extraWidth = AppWindow.Size.Width - AppWindow.ClientSize.Width, extraHeight = AppWindow.Size.Height - AppWindow.ClientSize.Height;
-        Root.Measure(new Windows.Foundation.Size(FlyoutWidth, double.PositiveInfinity));
-        var r = FlyoutPlacement.Compute(anchor, screen.Monitor, screen.Work, screen.Taskbar, Pixels(FlyoutWidth) + extraWidth, Pixels(Root.DesiredSize.Height) + extraHeight, Pixels(FlyoutMargin));
-        AppWindow.MoveAndResize(App.Current.Options.IsUnattended ? new RectInt32(OffScreen, OffScreen, r.Width, r.Height) : new RectInt32(r.Left, r.Top, r.Width, r.Height));
+        int Height(FrameworkElement panel) { panel.Measure(new Windows.Foundation.Size(FlyoutWidth, double.PositiveInfinity)); return Pixels(panel.DesiredSize.Height) + extraHeight; }
+        // Both panels are placed as one block: the media card above, the controls next to the taskbar icon.
+        int controls = Height(Root), card = media.Card.HasTrack ? Height(media.Panel) : 0, gap = card > 0 ? Pixels(FlyoutMargin) : 0;
+        var r = FlyoutPlacement.Compute(anchor, screen.Monitor, screen.Work, screen.Taskbar, Pixels(FlyoutWidth) + extraWidth, card + gap + controls, Pixels(FlyoutMargin));
+        var (x, y) = App.Current.Options.IsUnattended ? (OffScreen, OffScreen) : (r.Left, r.Top);
+        AppWindow.MoveAndResize(new RectInt32(x, y + card + gap, r.Width, r.Height - card - gap));
+        if (card > 0) media.AppWindow.MoveAndResize(new RectInt32(x, y, r.Width, card));
+        if (card > 0 && AppWindow.IsVisible) media.AppWindow.Show(false); else media.AppWindow.Hide();
     }
 
     private void Fill()
@@ -132,7 +156,7 @@ public sealed partial class FlyoutWindow : Window
         filling = true;
         var state = engine.State;
         var ready = state.Injector.Installed;
-        if (!App.Current.Options.IsUnattended) Root.RequestedTheme = App.Current.Preferences.ElementTheme;
+        if (!App.Current.Options.IsUnattended) Root.RequestedTheme = media.Panel.RequestedTheme = App.Current.Preferences.ElementTheme;
         ControlsPanel.Visibility = ready ? Visibility.Visible : Visibility.Collapsed;
         SetupPanel.Visibility = ready ? Visibility.Collapsed : Visibility.Visible;
         SetupText.Text = state.Setup.Busy ? "Setting up your microphone." : "Somike is not set up on this microphone yet.";
@@ -185,16 +209,18 @@ public sealed partial class FlyoutWindow : Window
     /// <summary>Development: the flyout as a picture, off screen.</summary>
     internal async Task CaptureAsync(string file, ElementTheme theme, int textScale)
     {
-        Root.RequestedTheme = theme;
-        Root.Background = Screenshot.Backdrop(theme);
+        Root.RequestedTheme = media.Panel.RequestedTheme = theme;
+        Root.Background = media.Panel.Background = Screenshot.Backdrop(theme);
         Prepare();
         SetOpen(true);
         engine.Send("ui.visible", new { value = true });
         AppWindow.Show(false);
         await Task.Delay(1200);
         Screenshot.ScaleText(Root, textScale);
+        Screenshot.ScaleText(media.Panel, textScale);
         Place();
         await Task.Delay(500);
         await Screenshot.SaveAsync(Root, file);
+        if (media.Card.HasTrack) await Screenshot.SaveAsync(media.Panel, System.IO.Path.ChangeExtension(file, ".media.png"));
     }
 }

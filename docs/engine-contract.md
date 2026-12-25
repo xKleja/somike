@@ -43,6 +43,10 @@ only changes.
   "gain": 1.0, "muteMic": false }
 ```
 
+`sources` are apps that opened a sound connection, never all programs. Sound of helper programs (Edge WebView2, ...)
+counts for the app behind them. The last 8 apps the user chose stay listed with `running: false` while they are closed.
+`sourceId` is "" until something is chosen; it never becomes `system` by itself.
+
 `effectPack` is non-empty when a Windows effect pack (e.g. Voice Clarity) is selected on the
 microphone and may keep Somike from running; `setup` switches it off and removing Somike brings
 it back. While Somike is installed, a non-empty value means Windows selected one again: `setup`
@@ -62,6 +66,7 @@ improve an installation that works.
 | `ready` | `hwnd` (number): owner window for the Windows permission prompt |
 | `ui.visible` | `value`: main window or tray flyout is on screen. `false` also closes the microphone of the microphone page, ends `hotkey.capture`, and lets the engine look for apps less often |
 | `selectSource` / `selectMic` | `id` |
+| `forgetSource` | `id`: takes an app that is not running off the list |
 | `setLive` | `value`; `toggleLive` takes nothing |
 | `setGain` | `value` 0..2 |
 | `setMuteMic` | `value`: true sends only the app, without my voice |

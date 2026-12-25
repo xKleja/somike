@@ -58,6 +58,7 @@ public:
 
     // --- user actions ------------------------------------------------------------
     void SelectSource(const std::wstring& id);  // lower-case exe name or kSystemSource
+    void ForgetSource(const std::wstring& id);  // only apps that are not running
     void SetLive(bool on);
     void ToggleLive() { SetLive(!live_requested_); }
     void SetInjectGain(float gain);

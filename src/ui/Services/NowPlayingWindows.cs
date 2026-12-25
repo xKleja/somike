@@ -74,7 +74,6 @@ internal sealed class NowPlayingWindows(DispatcherQueue queue) : INowPlayingSour
 
     public Task NextAsync() => Command(s => s.TrySkipNextAsync());
     public Task PreviousAsync() => Command(s => s.TrySkipPreviousAsync());
-    public Task SeekAsync(TimeSpan position) => Command(s => s.TryChangePlaybackPositionAsync(position.Ticks));
 
     private async Task Command(Func<Session, Windows.Foundation.IAsyncOperation<bool>> command)
     {
@@ -156,7 +155,8 @@ internal sealed class NowPlayingWindows(DispatcherQueue queue) : INowPlayingSour
                 Title = title,
                 Artist = artist,
                 Album = album,
-                AppName = NowPlayingSession.Belongs(sessionId, preferred) ? "" : NowPlayingSession.DisplayName(sessionId),
+                AppName = NowPlayingSession.DisplayName(sessionId),
+                Executable = NowPlayingSession.Executable(sessionId),
                 Cover = cover,
                 // Web pages name an album only when a music service plays.
                 IsSong = kind is null or MediaPlaybackType.Music && artist.Length > 0 && (album.Length > 0 || !NowPlayingSession.IsBrowser(sessionId)),
@@ -190,20 +190,14 @@ internal sealed class NowPlayingWindows(DispatcherQueue queue) : INowPlayingSour
         var line = session.GetTimelineProperties();
         var length = line.EndTime - line.StartTime;
         var playing = info.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
-        var at = line.LastUpdatedTime.ToUniversalTime();
         return track with
         {
             IsPlaying = playing,
             CanPlayPause = controls.IsPlayPauseToggleEnabled || (playing ? controls.IsPauseEnabled : controls.IsPlayEnabled),
             CanPrevious = controls.IsPreviousEnabled,
             CanNext = controls.IsNextEnabled,
-            CanSeek = controls.IsPlaybackPositionEnabled,
             // Longer than a day: a live stream.
             Length = length > TimeSpan.Zero && length < TimeSpan.FromDays(1) ? length : TimeSpan.Zero,
-            Position = line.Position - line.StartTime,
-            // Players that never set it report the year 1601.
-            At = at.Year > 2000 ? at : DateTimeOffset.UtcNow,
-            Rate = info.PlaybackRate is > 0 and < 16 ? info.PlaybackRate.Value : 1,
         };
     }
 

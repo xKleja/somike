@@ -33,6 +33,25 @@ std::wstring Lower(std::wstring value) {
 
 std::string U8(const std::wstring& value) { return text::ToUtf8(value); }
 
+// Sound of helper programs counts for the app behind them; helpers without one are left out.
+std::vector<core::AudioSource> ByApp(std::vector<core::AudioSource> sessions,
+                                     const std::vector<core::ProcessEntry>& processes) {
+    std::vector<core::AudioSource> result;
+    for (core::AudioSource& session : sessions) {
+        core::HostApp host = core::FindHostApp(processes, session.process_id);
+        if (host.pid == 0) {
+            continue;
+        }
+        if (!host.executable.empty() && Lower(host.executable) != Lower(session.executable)) {
+            session.image_path = core::ProcessImagePath(host.pid);
+            session.executable = std::move(host.executable);
+        }
+        session.process_id = host.pid;
+        result.push_back(std::move(session));
+    }
+    return result;
+}
+
 bool FileExists(const std::wstring& path) {
     return ::GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES;
 }
@@ -54,12 +73,8 @@ AppController::AppController(std::wstring settings_path, std::wstring soundboard
     : settings_path_(std::move(settings_path)),
       settings_(core::LoadSettings(settings_path_)),
       soundboard_(std::move(soundboard_directory), router_) {
-    // An empty source in an existing settings file means "all system audio";
-    // without a settings file nothing is chosen yet (first run).
-    if (FileExists(settings_path_)) {
-        source_id_ = settings_.source_executable.empty() ? std::wstring(kSystemSource)
-                                                         : Lower(settings_.source_executable);
-    }
+    // Empty: nothing was ever chosen. It never turns into "all system audio" by itself.
+    source_id_ = Lower(settings_.source_executable);
     soundboard_.SetReservedHotkey(settings_.live_hotkey);
     RefreshMicrophones();
     RefreshSources();
@@ -67,7 +82,7 @@ AppController::AppController(std::wstring settings_path, std::wstring soundboard
     outdated_ = core::InstallationOutdated();
     voice_.Apply(settings_.voice);
     if (source_id_.empty()) {
-        // First run: preselect whatever is playing right now.
+        // Nothing chosen yet: preselect whatever is playing right now.
         const auto playing = std::find_if(sources_.begin(), sources_.end(),
                                           [](const SourceEntry& s) { return !s.system && s.active; });
         if (playing != sources_.end()) {
@@ -125,8 +140,8 @@ void AppController::RefreshNow() {
 }
 
 void AppController::RefreshSources() {
-    const std::vector<core::AudioSource> audio = core::EnumerateAudioSources();
     const std::vector<core::ProcessEntry> processes = core::SnapshotProcesses();
+    const std::vector<core::AudioSource> audio = ByApp(core::EnumerateAudioSources(), processes);
 
     std::vector<SourceEntry> apps;
     for (const core::AudioSource& session : audio) {
@@ -139,28 +154,36 @@ void AppController::RefreshSources() {
             entry.executable = session.executable;
             entry.image_path = session.image_path;
             entry.name = CachedFriendlyName(session.image_path, session.executable);
-            entry.root_pid = core::FindAppRoot(processes, session.process_id);
+            entry.root_pid = session.process_id;
             entry.running = true;
             entry.active = session.active;
             entry.voice_chat = core::IsVoiceChatApp(session.executable);
             apps.push_back(std::move(entry));
         } else if (session.active && !existing->active) {
             existing->active = true;
-            existing->root_pid = core::FindAppRoot(processes, session.process_id);
+            existing->root_pid = session.process_id;
         }
     }
 
     // Apps only have an audio session while (or after) they play, and a paused
     // app loses it when Windows Audio restarts. So: apps seen earlier stay
-    // listed while they still run, and the chosen app is always listed -
-    // running or not - so the route can attach as soon as it starts.
+    // listed while they still run. The apps the user chose lately are always
+    // listed, running or not, so the choice is never lost and the route can
+    // attach as soon as the app starts.
     std::vector<std::wstring> extra_ids;
     for (const auto& [id, seen] : seen_) {
         extra_ids.push_back(id);
     }
-    if (!source_id_.empty() && source_id_ != kSystemSource && !seen_.contains(source_id_)) {
-        extra_ids.push_back(source_id_);
+    const auto add = [&](const std::wstring& id) {
+        if (!id.empty() && id != kSystemSource &&
+            std::find(extra_ids.begin(), extra_ids.end(), id) == extra_ids.end()) {
+            extra_ids.push_back(id);
+        }
+    };
+    for (const core::RecentApp& app : settings_.recent) {
+        add(Lower(app.executable));
     }
+    add(source_id_);
     for (const std::wstring& id : extra_ids) {
         if (std::any_of(apps.begin(), apps.end(), [&](const SourceEntry& e) { return e.id == id; })) {
             continue;
@@ -168,15 +191,20 @@ void AppController::RefreshSources() {
         const auto seen = seen_.find(id);
         SourceEntry entry;
         entry.id = id;
+        const auto recent = std::find_if(settings_.recent.begin(), settings_.recent.end(),
+                                         [&](const core::RecentApp& a) { return Lower(a.executable) == id; });
+        const bool known = recent != settings_.recent.end();
         if (seen != seen_.end()) {
             entry.executable = seen->second.executable;
+        } else if (known) {
+            entry.executable = recent->executable;
         } else {
             entry.executable = settings_.source_executable.empty() ? id : settings_.source_executable;
         }
         entry.root_pid = core::FindAppRootByExecutable(processes, entry.executable);
         entry.running = entry.root_pid != 0;
-        if (!entry.running && id != source_id_) {
-            continue;  // closed, and not the chosen one: drop from the list
+        if (!entry.running && id != source_id_ && !known) {
+            continue;  // closed, and never chosen: drop from the list
         }
         if (entry.running) {
             entry.image_path = core::ProcessImagePath(entry.root_pid);
@@ -184,9 +212,27 @@ void AppController::RefreshSources() {
         if (entry.image_path.empty() && seen != seen_.end()) {
             entry.image_path = seen->second.image_path;
         }
-        entry.name = CachedFriendlyName(entry.image_path, entry.executable);
+        if (entry.image_path.empty() && known) {
+            entry.image_path = recent->image_path;
+        }
+        // A closed app may have moved with an update: its last name still holds.
+        entry.name = !entry.running && known && !recent->name.empty()
+                         ? recent->name
+                         : CachedFriendlyName(entry.image_path, entry.executable);
         entry.voice_chat = core::IsVoiceChatApp(entry.executable);
         apps.push_back(std::move(entry));
+    }
+
+    // Names and places of remembered apps change with their updates.
+    for (core::RecentApp& app : settings_.recent) {
+        const auto entry = std::find_if(apps.begin(), apps.end(), [&](const SourceEntry& e) {
+            return e.running && !e.image_path.empty() && e.id == Lower(app.executable);
+        });
+        if (entry != apps.end() && (app.name != entry->name || app.image_path != entry->image_path)) {
+            app.name = entry->name;
+            app.image_path = entry->image_path;
+            MarkDirty();
+        }
     }
 
     for (const SourceEntry& entry : apps) {
@@ -197,6 +243,9 @@ void AppController::RefreshSources() {
     std::stable_sort(apps.begin(), apps.end(), [](const SourceEntry& a, const SourceEntry& b) {
         if (a.active != b.active) {
             return a.active;
+        }
+        if (a.running != b.running) {
+            return a.running;
         }
         return ::CompareStringOrdinal(a.name.c_str(), -1, b.name.c_str(), -1, TRUE) == CSTR_LESS_THAN;
     });
@@ -328,9 +377,13 @@ void AppController::SelectSource(const std::wstring& id) {
                                     [&](const SourceEntry& e) { return e.id == normalized; });
     source_id_ = normalized;
     if (normalized == kSystemSource) {
-        settings_.source_executable.clear();
+        settings_.source_executable = core::kSystemAudio;
+    } else if (entry != sources_.end()) {
+        settings_.source_executable = entry->executable;
+        core::RememberApp(settings_.recent, {entry->executable, entry->name, entry->image_path});
     } else {
-        settings_.source_executable = entry != sources_.end() ? entry->executable : normalized;
+        settings_.source_executable = normalized;
+        core::RememberApp(settings_.recent, {normalized, core::StripExeExtension(normalized), {}});
     }
     MarkDirty();
     if (entry == sources_.end()) {
@@ -338,6 +391,24 @@ void AppController::SelectSource(const std::wstring& id) {
     }
     next_retry_ms_ = 0;
     UpdateRoute(::GetTickCount64());
+}
+
+void AppController::ForgetSource(const std::wstring& id) {
+    const std::wstring normalized = Lower(id);
+    const auto entry = std::find_if(sources_.begin(), sources_.end(),
+                                    [&](const SourceEntry& e) { return e.id == normalized; });
+    if (entry == sources_.end() || entry->running) {
+        return;  // a running app would come straight back
+    }
+    core::ForgetApp(settings_.recent, entry->executable);
+    seen_.erase(normalized);
+    if (source_id_ == normalized) {
+        source_id_.clear();
+        settings_.source_executable.clear();
+        SetLive(false);
+    }
+    MarkDirty();
+    RefreshSources();
 }
 
 void AppController::SetLive(bool on) {
@@ -410,8 +481,9 @@ SetupPreflight AppController::CheckSetup() const {
         }
         return apps;
     };
-    result.using_mic = names(core::EnumerateMicrophoneUsers());
-    result.playing = names(core::EnumerateAudioSources());
+    const std::vector<core::ProcessEntry> processes = core::SnapshotProcesses();
+    result.using_mic = names(ByApp(core::EnumerateMicrophoneUsers(), processes));
+    result.playing = names(ByApp(core::EnumerateAudioSources(), processes));
     if (const auto id = installer::ParseEndpointId(mic_id_)) {
         const installer::FxSnapshot snapshot = installer::ReadFxSnapshot(*id);
         result.effect_pack = U8(installer::EffectPackName(snapshot));
