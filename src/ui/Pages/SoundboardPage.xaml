@@ -30,12 +30,18 @@
         <Grid MinHeight="60" ColumnDefinitions="Auto,*,Auto" Padding="12,0,4,0" ColumnSpacing="12" BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}"
               BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
           <FontIcon Glyph="{x:Bind Glyph, Mode=OneWay}" FontSize="16" Width="20"/>
+          <FontIcon Glyph="&#xE7BA;" FontSize="16" Width="20" Visibility="{x:Bind IsBroken, Mode=OneWay}" Foreground="{ThemeResource SystemFillColorCautionBrush}"/>
           <ProgressRing IsActive="{x:Bind IsLoading, Mode=OneWay}" Width="16" Height="16" MinWidth="16" MinHeight="16"/>
           <StackPanel Grid.Column="1" VerticalAlignment="Center">
             <TextBlock Text="{x:Bind Name, Mode=OneWay}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" IsTextTrimmedChanged="OnNameTrimmed"/>
-            <Grid ColumnDefinitions="Auto,*">
-              <FontIcon Glyph="&#xE7BA;" FontSize="12" Margin="0,0,4,0" Visibility="{x:Bind HasProblem, Mode=OneWay}" Foreground="{ThemeResource SystemFillColorCautionBrush}"/>
-              <TextBlock Grid.Column="1" Text="{x:Bind Caption, Mode=OneWay}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+            <Grid ColumnDefinitions="Auto,Auto,Auto,*" ColumnSpacing="6">
+              <TextBlock Grid.ColumnSpan="4" Text="{x:Bind Caption, Mode=OneWay}" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" MaxLines="2" Visibility="{x:Bind HasNoKeys, Mode=OneWay}"
+                         Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+              <TextBlock Text="{x:Bind Caption, Mode=OneWay}" VerticalAlignment="Center" Visibility="{x:Bind HasKeys, Mode=OneWay}"
+                         Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+              <controls:HotkeyKeys Grid.Column="1" IsSmall="True" Keys="{x:Bind Keys, Mode=OneWay}"/>
+              <FontIcon Grid.Column="2" Glyph="&#xE7BA;" FontSize="12" Visibility="{x:Bind IsKeyTaken, Mode=OneWay}" Foreground="{ThemeResource SystemFillColorCautionBrush}"/>
+              <TextBlock Grid.Column="3" Text="Taken" VerticalAlignment="Center" TextWrapping="NoWrap" Visibility="{x:Bind IsKeyTaken, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
             </Grid>
           </StackPanel>
           <Button Grid.Column="2" Width="32" Height="32" Padding="0" VerticalAlignment="Center" Style="{ThemeResource SubtleButtonStyle}" Click="OnMore" Visibility="{x:Bind IsOwn, Mode=OneWay}"
@@ -47,11 +53,14 @@
             <FontIcon Glyph="&#xE710;" FontSize="16"/>
           </Button>
           <ProgressRing Grid.Column="2" IsActive="{x:Bind IsAdding, Mode=OneWay}" Visibility="{x:Bind IsAdding, Mode=OneWay}" Width="16" Height="16" MinWidth="16" MinHeight="16" Margin="8,0" AutomationProperties.Name="Adding"/>
-          <ProgressBar Grid.ColumnSpan="3" VerticalAlignment="Bottom" Margin="-12,0,-4,0" Value="{x:Bind Progress, Mode=OneWay}" Visibility="{x:Bind HasProgress, Mode=OneWay}" AutomationProperties.AccessibilityView="Raw"/>
+          <ProgressBar Grid.ColumnSpan="3" VerticalAlignment="Bottom" Margin="0,0,8,4" Value="{x:Bind Progress, Mode=OneWay}" Visibility="{x:Bind HasProgress, Mode=OneWay}" AutomationProperties.AccessibilityView="Raw"/>
         </Grid>
       </DataTemplate>
 
       <MenuFlyout x:Key="SoundMenuResource" x:Name="SoundMenu" Opening="OnMenuOpening">
+        <MenuFlyoutItem x:Name="RemoveBrokenItem" Text="Remove" KeyboardAcceleratorTextOverride="Del" Click="OnRemove"><MenuFlyoutItem.Icon><FontIcon Glyph="&#xE74D;"/></MenuFlyoutItem.Icon></MenuFlyoutItem>
+        <MenuFlyoutItem x:Name="RetryItem" Text="Try again" Click="OnRetry"><MenuFlyoutItem.Icon><FontIcon Glyph="&#xE72C;"/></MenuFlyoutItem.Icon></MenuFlyoutItem>
+        <MenuFlyoutSeparator x:Name="BrokenLine"/>
         <MenuFlyoutItem x:Name="TestItem" Text="Play only for me" Click="OnTest"><MenuFlyoutItem.Icon><FontIcon Glyph="&#xE7F6;"/></MenuFlyoutItem.Icon></MenuFlyoutItem>
         <MenuFlyoutItem Text="Edit" KeyboardAcceleratorTextOverride="F2" Click="OnEdit"><MenuFlyoutItem.Icon><FontIcon Glyph="&#xE70F;"/></MenuFlyoutItem.Icon></MenuFlyoutItem>
         <MenuFlyoutSubItem x:Name="MoveItem" Text="Move">
@@ -61,8 +70,8 @@
           <MenuFlyoutItem x:Name="MoveForward" Text="Forward" Click="OnMoveForward"/>
           <MenuFlyoutItem x:Name="MoveLast" Text="To the end" Click="OnMoveLast"/>
         </MenuFlyoutSubItem>
-        <MenuFlyoutSeparator/>
-        <MenuFlyoutItem Text="Remove" KeyboardAcceleratorTextOverride="Del" Click="OnRemove"><MenuFlyoutItem.Icon><FontIcon Glyph="&#xE74D;"/></MenuFlyoutItem.Icon></MenuFlyoutItem>
+        <MenuFlyoutSeparator x:Name="RemoveLine"/>
+        <MenuFlyoutItem x:Name="RemoveItem" Text="Remove" KeyboardAcceleratorTextOverride="Del" Click="OnRemove"><MenuFlyoutItem.Icon><FontIcon Glyph="&#xE74D;"/></MenuFlyoutItem.Icon></MenuFlyoutItem>
       </MenuFlyout>
       <MenuFlyout x:Key="OnlineMenuResource" x:Name="OnlineMenu" Opening="OnOnlineMenuOpening">
         <MenuFlyoutItem x:Name="AddItem" Text="Add to your sounds" Click="OnAddFromMenu"><MenuFlyoutItem.Icon><FontIcon Glyph="&#xE710;"/></MenuFlyoutItem.Icon></MenuFlyoutItem>
@@ -92,44 +101,55 @@
           <InfoBar x:Name="Notice" IsClosable="False" Margin="0,16,0,0">
             <InfoBar.ActionButton><Button x:Name="NoticeButton" Click="OnNoticeAction"/></InfoBar.ActionButton>
           </InfoBar>
-          <Grid x:Name="Tools" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8" Margin="0,16,0,0">
+          <!-- Not visible: as high as the text of the tallest tile, at the text size set in Windows. -->
+          <Canvas Height="0" Opacity="0" IsHitTestVisible="False">
+            <StackPanel x:Name="Ruler" SizeChanged="OnRulerSizeChanged" AutomationProperties.AccessibilityView="Raw">
+              <TextBlock Text="X" AutomationProperties.AccessibilityView="Raw"/>
+              <TextBlock Style="{StaticResource CaptionTextBlockStyle}" AutomationProperties.AccessibilityView="Raw">X<LineBreak/>X</TextBlock>
+            </StackPanel>
+          </Canvas>
+          <Grid x:Name="Tools" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8" Margin="0,16,0,0">
             <AutoSuggestBox x:Name="FilterBox" PlaceholderText="Search" AutomationProperties.Name="Search sounds" QueryIcon="Find" TextChanged="OnFilterChanged" QuerySubmitted="OnSearchSubmitted"/>
-            <Button x:Name="StopCommand" Grid.Column="1" Width="32" Height="32" Padding="0" Click="OnStopAll" Visibility="Collapsed" Style="{ThemeResource SubtleButtonStyle}"
-                    AutomationProperties.Name="Stop all sounds" ToolTipService.ToolTip="Stop all sounds">
-              <FontIcon Glyph="&#xEE95;" FontSize="16"/>
-            </Button>
-            <Button x:Name="AddButton" Grid.Column="2" Content="Add files" Click="OnAdd"/>
-            <DropDownButton x:Name="OptionsButton" Grid.Column="3" Content="Options">
-              <DropDownButton.Flyout>
-                <Flyout Placement="BottomEdgeAlignedRight">
-                  <StackPanel Width="288" Spacing="16">
-                    <StackPanel>
+            <StackPanel x:Name="ToolButtons" Grid.Column="1" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+              <Button x:Name="StopCommand" Click="OnStopAll" IsEnabled="False" AutomationProperties.Name="Stop all sounds" ToolTipService.ToolTip="Stop all sounds">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <FontIcon Glyph="&#xEE95;" FontSize="12"/>
+                  <TextBlock Text="Stop"/>
+                </StackPanel>
+              </Button>
+              <Button x:Name="AddButton" Content="Add files" Click="OnAdd"/>
+              <DropDownButton x:Name="OptionsButton" Content="Options">
+                <DropDownButton.Flyout>
+                  <Flyout Placement="BottomEdgeAlignedRight">
+                    <StackPanel Width="288" Spacing="16">
+                      <StackPanel>
+                        <Grid ColumnDefinitions="*,Auto">
+                          <TextBlock Text="Volume for others"/>
+                          <TextBlock x:Name="MicVolumeText" Grid.Column="1" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                        </Grid>
+                        <Slider x:Name="MicVolume" Maximum="200" StepFrequency="5" SmallChange="5" LargeChange="20" ValueChanged="OnMicVolumeChanged" AutomationProperties.Name="Volume for others"/>
+                      </StackPanel>
                       <Grid ColumnDefinitions="*,Auto">
-                        <TextBlock Text="Volume in the microphone"/>
-                        <TextBlock x:Name="MicVolumeText" Grid.Column="1" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                        <TextBlock Text="Also play for me" VerticalAlignment="Center"/>
+                        <ToggleSwitch x:Name="MonitorSwitch" Grid.Column="1" MinWidth="0" Margin="0,0,-12,0" OnContent="" OffContent="" Toggled="OnMonitorToggled" AutomationProperties.Name="Also play for me"/>
                       </Grid>
-                      <Slider x:Name="MicVolume" Maximum="200" StepFrequency="5" SmallChange="5" LargeChange="20" ValueChanged="OnMicVolumeChanged" AutomationProperties.Name="Volume in the microphone"/>
+                      <StackPanel>
+                        <Grid ColumnDefinitions="*,Auto">
+                          <TextBlock Text="Volume for me"/>
+                          <TextBlock x:Name="MonitorVolumeText" Grid.Column="1" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                        </Grid>
+                        <Slider x:Name="MonitorVolume" Maximum="200" StepFrequency="5" SmallChange="5" LargeChange="20" ValueChanged="OnMonitorVolumeChanged" AutomationProperties.Name="Volume for me"/>
+                      </StackPanel>
+                      <StackPanel Spacing="8">
+                        <TextBlock Text="Hotkey to stop all sounds"/>
+                        <controls:HotkeyRecorder x:Name="StopRecorder" Label="Hotkey to stop all sounds" HorizontalContentAlignment="Left"/>
+                      </StackPanel>
+                      <HyperlinkButton Content="Open sounds folder" Click="OnOpenFolder" Margin="-12,-4,0,-8"/>
                     </StackPanel>
-                    <Grid ColumnDefinitions="*,Auto">
-                      <TextBlock Text="Also play for me" VerticalAlignment="Center"/>
-                      <ToggleSwitch x:Name="MonitorSwitch" Grid.Column="1" MinWidth="0" Margin="0,0,-12,0" OnContent="" OffContent="" Toggled="OnMonitorToggled" AutomationProperties.Name="Also play for me"/>
-                    </Grid>
-                    <StackPanel>
-                      <Grid ColumnDefinitions="*,Auto">
-                        <TextBlock Text="Volume for me"/>
-                        <TextBlock x:Name="MonitorVolumeText" Grid.Column="1" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-                      </Grid>
-                      <Slider x:Name="MonitorVolume" Maximum="200" StepFrequency="5" SmallChange="5" LargeChange="20" ValueChanged="OnMonitorVolumeChanged" AutomationProperties.Name="Volume for me"/>
-                    </StackPanel>
-                    <StackPanel Spacing="8">
-                      <TextBlock Text="Hotkey to stop all sounds"/>
-                      <controls:HotkeyRecorder x:Name="StopRecorder" Label="Hotkey to stop all sounds" HorizontalContentAlignment="Left"/>
-                    </StackPanel>
-                    <HyperlinkButton Content="Open sounds folder" Click="OnOpenFolder" Margin="-12,-4,0,-8"/>
-                  </StackPanel>
-                </Flyout>
-              </DropDownButton.Flyout>
-            </DropDownButton>
+                  </Flyout>
+                </DropDownButton.Flyout>
+              </DropDownButton>
+            </StackPanel>
           </Grid>
           <TextBlock x:Name="NoMatch" Text="No sounds found." Visibility="Collapsed" Margin="0,16,0,0" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
         </StackPanel>
@@ -140,9 +160,9 @@
           <StackPanel x:Name="EmptyPanel" Visibility="Collapsed" Spacing="8" Padding="0,48,4,0" HorizontalAlignment="Center" MaxWidth="360">
             <FontIcon Glyph="&#xE8D6;" FontSize="40" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
             <TextBlock Text="No sounds yet" Style="{StaticResource SubtitleTextBlockStyle}" HorizontalAlignment="Center" Margin="0,8,0,0"/>
-            <TextBlock Text="Add audio files, or drop them here. Click a sound to play it into your microphone." TextWrapping="Wrap" TextAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+            <TextBlock Text="Add audio files, or drop them here. Click a sound to send it to your microphone." TextWrapping="Wrap" TextAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
             <Button Content="Add files" Style="{StaticResource AccentButtonStyle}" Click="OnAdd" HorizontalAlignment="Center" Margin="0,8"/>
-            <TextBlock Text="Searching also finds sounds online." HorizontalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+            <TextBlock Text="Searching also finds sounds online." TextWrapping="Wrap" TextAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
           </StackPanel>
           <StackPanel x:Name="MorePanel" Visibility="Collapsed" HorizontalAlignment="Left" Margin="0,16,0,0">
             <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
@@ -154,9 +174,11 @@
                       ItemContainerStyle="{StaticResource TileStyle}" ItemsPanel="{StaticResource TilePanel}" ItemTemplate="{StaticResource TileTemplate}"
                       ScrollViewer.VerticalScrollMode="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled" SizeChanged="OnMoreSizeChanged"
                       ContextRequested="OnContextRequested" KeyDown="OnBoardKeyDown" ContainerContentChanging="OnContainerContentChanging" AutomationProperties.Name="More sounds"/>
-            <StackPanel Orientation="Horizontal" Margin="-12,4,0,0">
-              <HyperlinkButton x:Name="LoadMore" Content="Show more" Click="OnLoadMore" Visibility="Collapsed"/>
-              <HyperlinkButton x:Name="BrowserSearch" Content="Search Myinstants in the browser" Click="OnBrowserSearch"/>
+            <StackPanel x:Name="MoreLinks" Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+              <Button x:Name="LoadMore" Content="Show more" Click="OnLoadMore" Visibility="Collapsed"/>
+              <HyperlinkButton x:Name="BrowserSearch" Click="OnBrowserSearch" Visibility="Collapsed" Margin="-12,0,0,0">
+                <TextBlock Text="Search Myinstants in the browser" Style="{StaticResource CaptionTextBlockStyle}"/>
+              </HyperlinkButton>
             </StackPanel>
           </StackPanel>
         </Grid>

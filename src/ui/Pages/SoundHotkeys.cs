@@ -12,7 +12,7 @@ internal static class SoundHotkeys
     {
         bool Same(Hotkey? other) => other is { IsEmpty: false } && other.Vk == hotkey.Vk && other.Mods == hotkey.Mods;
         var engine = App.Current.Engine;
-        if (self != Live && Same(engine.Settings.LiveHotkey)) return "turning Somike on and off";
+        if (self != Live && Same(engine.Settings.LiveHotkey)) return "starting and stopping";
         if (self != StopAll && Same(engine.Library.Settings.StopHotkey)) return "stopping all sounds";
         return engine.Library.Sounds.FirstOrDefault(s => s.Id != self && Same(s.Hotkey)) is { } sound ? $"“{sound.Name}”" : null;
     }

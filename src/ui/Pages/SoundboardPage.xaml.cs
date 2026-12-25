@@ -14,16 +14,19 @@ namespace Somike.Pages;
 /// <summary>The sounds, and how they are played. Actions on a single sound are in SoundboardPage.Actions.cs.</summary>
 public sealed partial class SoundboardPage : Page
 {
-    private const double MinTileWidth = 240, TileGap = 4;
+    private const double MinTileWidth = 240, MinTileHeight = 60, TileGap = 4;
+    private const double RulerHeight = 52;  // at the normal text size
+    private const double OneRowToolbar = 420;
 
     private static EngineClient Engine => App.Current.Engine;
     private string filter = "";
     private bool syncing, dragging, showing;
-    private double tileWidth;
+    private double tileWidth, tileHeight = MinTileHeight, textScale = 1;
 
     public SoundboardPage()
     {
         InitializeComponent();
+        RegisterDialogs();
         typing = DispatcherQueue.CreateTimer();
         typing.Interval = TypingPause;
         typing.IsRepeating = false;
@@ -66,7 +69,7 @@ public sealed partial class SoundboardPage : Page
         PageLoading.IsActive = !HasLibrary;
         var empty = HasLibrary && count == 0 && filter.Length == 0;
         EmptyPanel.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
-        AddButton.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
+        AddButton.Visibility = StopCommand.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
         Tools.Visibility = HasLibrary ? Visibility.Visible : Visibility.Collapsed;
         SyncMore();
         if (!dragging) SyncItems();
@@ -88,7 +91,7 @@ public sealed partial class SoundboardPage : Page
         var playing = Engine.Playing;
         foreach (var item in Items.Concat(More.Where(i => i.IsOwn)))
             item.SetPlaying(playing.Playing.FirstOrDefault(p => p.Id == item.Id), playing.Loading.Contains(item.Id));
-        StopCommand.Visibility = playing.Playing.Count > 0 || More.Any(i => i.IsPreviewing) ? Visibility.Visible : Visibility.Collapsed;
+        StopCommand.IsEnabled = playing.Playing.Count > 0 || More.Any(i => i.IsPreviewing);
     }
 
     private void ShowNotice()
@@ -100,7 +103,7 @@ public sealed partial class SoundboardPage : Page
         if (!library.Ready)
         {
             Notice.Severity = InfoBarSeverity.Informational;
-            Notice.Message = "Only you can hear these sounds. Set up your microphone so that others hear them too.";
+            Notice.Message = "Only you can hear these sounds. Set up Somike on your microphone so that others hear them too.";
             NoticeButton.Content = "Go to Home";
             NoticeButton.Tag = null;
         }
@@ -163,26 +166,47 @@ public sealed partial class SoundboardPage : Page
         if (!args.InRecycleQueue) AutomationProperties.SetName(args.ItemContainer, args.Item.ToString());
     }
 
-    private void OnBoardSizeChanged(object sender, SizeChangedEventArgs e)
+    private void OnBoardSizeChanged(object sender, SizeChangedEventArgs e) => Arrange();
+
+    private void OnRulerSizeChanged(object sender, SizeChangedEventArgs e)
     {
+        textScale = Math.Max(1, e.NewSize.Height / RulerHeight);
+        tileHeight = Math.Max(MinTileHeight, Math.Ceiling(e.NewSize.Height) + 8);
+        Arrange();
+    }
+
+    /// <summary>Columns, tile size and toolbar for the width of the page and the text size.</summary>
+    private void Arrange()
+    {
+        if (Board.ActualWidth == 0) return;
         var page = (Thickness)Application.Current.Resources["PagePadding"];
-        var side = Math.Max(page.Left, (e.NewSize.Width - (double)Application.Current.Resources["PageMaxWidth"]) / 2);
-        var width = e.NewSize.Width - 2 * side + TileGap;
+        var side = Math.Max(page.Left, (Board.ActualWidth - (double)Application.Current.Resources["PageMaxWidth"]) / 2);
+        var width = Board.ActualWidth - 2 * side + TileGap;
         Board.Padding = new Thickness(side, page.Top, side - TileGap, page.Bottom);
         HeaderPanel.Width = width - TileGap;
         MorePanel.Width = width;
-        var columns = Math.Max(1, Math.Floor(width / (MinTileWidth + TileGap)));
+        var columns = Math.Max(1, Math.Floor(width / (MinTileWidth * textScale + TileGap)));
         // Whole screen pixels, rounded down: tiles that are a fraction too wide drop a column.
         var scale = XamlRoot?.RasterizationScale ?? 1;
         tileWidth = Math.Floor((width * scale - 1) / columns) / scale;
-        SetTileWidth(Board);
-        SetTileWidth(MoreBoard);
+        SetTileSize(Board);
+        SetTileSize(MoreBoard);
+
+        // The search box gets a row of its own when the buttons would squeeze it.
+        var oneRow = width >= OneRowToolbar * textScale;
+        Grid.SetColumnSpan(FilterBox, oneRow ? 1 : 2);
+        FilterBox.Margin = new Thickness(0, 0, 0, oneRow ? 0 : 8);
+        Grid.SetRow(ToolButtons, oneRow ? 0 : 1);
+        MoreLinks.Orientation = oneRow ? Orientation.Horizontal : Orientation.Vertical;
     }
 
-    private void OnMoreSizeChanged(object sender, SizeChangedEventArgs e) => SetTileWidth(MoreBoard);
-    private void SetTileWidth(GridView board)
+    private void OnMoreSizeChanged(object sender, SizeChangedEventArgs e) => SetTileSize(MoreBoard);
+
+    private void SetTileSize(GridView board)
     {
-        if (tileWidth > 0 && board.ItemsPanelRoot is ItemsWrapGrid panel) panel.ItemWidth = tileWidth;
+        if (tileWidth == 0 || board.ItemsPanelRoot is not ItemsWrapGrid panel) return;
+        panel.ItemWidth = tileWidth;
+        panel.ItemHeight = tileHeight + TileGap;
     }
 
     private void OnNameTrimmed(TextBlock sender, IsTextTrimmedChangedEventArgs args) =>
