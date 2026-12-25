@@ -10,7 +10,7 @@ namespace Somike.Engine;
 /// <summary>
 /// Fake engine for UI work and screenshots (--demo). Never touches audio, the registry or the network.
 /// Scenarios: main, live, waiting, error, setup, busy, effectpack, nomic, empty, playing.
-/// Home and setup: voicechat, system, replace, nosource, noapps, longnames, enhancements, update, muted, repairing, repairfailed,
+/// Home and setup: voicechat, system, replace, nosource, noapps, longnames, enhancements, update, muted, repairing, repairfailed, notrunning,
 /// driver, cancelled, failed, refused. My mic: voice, noaccess, micfailed, effectmissing.
 /// Soundboard and settings: loading (no library yet), many (500 sounds), hotkeytaken, update and offline (update check).
 /// Online searches: "zzz" finds nothing, "offline" fails, "slow" never ends. Now playing: media, media-paused, media-nocover, media-long.
@@ -204,6 +204,7 @@ public sealed class DemoEngine : IEngine
                 break;
             case "enhancements": Problem(new(true, EnhancementsOff: true)); break;
             case "update": Problem(new(true, NeedsUpdate: true)); break;
+            case "notrunning": Problem(new(true, NotRunning: true)); break;
             case "muted": Source("spotify.exe"); state = state with { MicMutedInWindows = true, Injector = new(true, MicInUse: true) }; break;
             case "repairing": Problem(new(true, EnhancementsOff: true)); state = state with { Setup = new(true, "Allow the Windows prompt. Sound pauses for a moment.") }; break;
             case "repairfailed": Problem(new(true, EnhancementsOff: true)); Outcome("failed", "Windows Audio did not start again"); break;

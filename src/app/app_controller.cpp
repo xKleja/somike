@@ -17,6 +17,7 @@ namespace somike::app {
 namespace {
 
 constexpr float kMaxInjectGain = 2.0f;
+constexpr int kUnansweredLimit = 5;
 constexpr std::uint64_t kSourcesIntervalMs = 1500;
 constexpr std::uint64_t kStatusIntervalMs = 1000;
 constexpr std::uint64_t kMicsIntervalMs = 5000;
@@ -299,6 +300,9 @@ void AppController::RefreshInjector() {
     }
     injector_ = core::QueryInjectorStatus(mic_id_, router_.ConsumerStatus());
     mic_muted_ = core::IsCaptureEndpointMuted(mic_id_).value_or(false);
+    // Windows loads the effect only after Windows Audio restarted once.
+    const bool silent = mic_ready() && !injector_.apo_alive && core::IsMicrophoneInUse(mic_id_);
+    unanswered_ = silent ? std::min(unanswered_ + 1, kUnansweredLimit) : 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -553,6 +557,7 @@ UiState AppController::BuildUiState() const {
     s.mic_muted_in_windows = mic_muted_;
     s.enhancements_off = installed && injector_.effects_disabled;
     s.needs_update = installed && (outdated_ || installer::NeedsUpgrade(injector_.install_state));
+    s.not_running = installed && unanswered_ >= kUnansweredLimit;
     s.mic_in_use = injector_.apo_alive;
     s.effect_pack = U8(injector_.effect_pack);
 

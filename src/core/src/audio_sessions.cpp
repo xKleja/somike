@@ -101,4 +101,17 @@ std::vector<AudioSource> EnumerateAudioSources() { return EnumerateSessions(eRen
 
 std::vector<AudioSource> EnumerateMicrophoneUsers() { return EnumerateSessions(eCapture); }
 
+bool IsMicrophoneInUse(const std::wstring& endpoint_id) {
+    ComPtr<IMMDeviceEnumerator> enumerator;
+    ComPtr<IMMDevice> device;
+    if (FAILED(::CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL,
+                                  IID_PPV_ARGS(&enumerator))) ||
+        FAILED(enumerator->GetDevice(endpoint_id.c_str(), &device))) {
+        return false;
+    }
+    std::map<DWORD, AudioSource> users;
+    CollectSessions(device.Get(), ::GetCurrentProcessId(), users);
+    return std::any_of(users.begin(), users.end(), [](const auto& user) { return user.second.active; });
+}
+
 }  // namespace somike::core

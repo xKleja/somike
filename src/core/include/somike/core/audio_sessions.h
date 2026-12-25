@@ -25,4 +25,7 @@ struct AudioSource {
 // microphone is opened.
 [[nodiscard]] std::vector<AudioSource> EnumerateMicrophoneUsers();
 
+// True if another process records from this microphone right now.
+[[nodiscard]] bool IsMicrophoneInUse(const std::wstring& endpoint_id);
+
 }  // namespace somike::core

@@ -17,7 +17,7 @@ internal readonly record struct Status(TrayState Icon, string Tooltip)
     {
         if (!s.Live.On) return TrayState.Idle;
         // Something the user has to look at. Waiting for an app that is not running is normal.
-        if (s.Live.Phase == "error" || s.MicMutedInWindows || s.Injector.EnhancementsOff || s.Mics.All(m => m.Id != s.MicId)) return TrayState.Problem;
+        if (s.Live.Phase == "error" || s.MicMutedInWindows || StatusText.Blocked(s) || s.Mics.All(m => m.Id != s.MicId)) return TrayState.Problem;
         return s.Live.Phase == "live" ? TrayState.Live : TrayState.Waiting;
     }
 }

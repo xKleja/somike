@@ -51,6 +51,7 @@ public class StatusTextTests
         Says(Live with { SourceId = "vlc.exe" }, "Others hear VLC and your voice", "VLC is quiet right now.");
         Says(Live with { SourceId = "discord.exe" }, "Others hear Discord and your voice", "People in a Discord call will hear themselves.");
         Says(Live with { SourceId = "system" }, "Others hear all system audio and your voice", "People in a call will hear themselves.");
+        Says(Live with { Injector = new(true, NotRunning: true) }, "Others hear only your voice", "Spotify can't be sent until the microphone is repaired.");
         Says(Live with { SourceId = "system", Injector = new(true, EnhancementsOff: true) }, "Others hear only your voice", "All system audio can't be sent until the microphone is repaired.");
     }
 

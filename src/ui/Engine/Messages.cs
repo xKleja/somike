@@ -11,7 +11,7 @@ public sealed record Hotkey(uint Vk = 0, uint Mods = 0, string Label = "")
 public sealed record SetupProgress(bool Busy = false, string Message = "", bool Error = false);
 public sealed record Mic(string Id, string Name, bool IsDefault = false, bool Installed = false);
 public sealed record Injector(bool Installed = false, bool EnhancementsOff = false, bool NeedsUpdate = false,
-    bool MicInUse = false, string EffectPack = "");
+    bool MicInUse = false, string EffectPack = "", bool NotRunning = false);
 public sealed record AudioApp(string Id, string Name, string IconKey = "", bool Running = false, bool Active = false,
     bool System = false, bool VoiceChat = false);
 public sealed record LiveStatus(bool On = false, string Phase = "off", string Message = "");

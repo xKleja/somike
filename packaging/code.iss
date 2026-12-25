@@ -243,7 +243,11 @@ begin
     if WizardIsTaskSelected('connectmic') then
     begin
       WizardForm.StatusLabel.Caption := CustomMessage('ConnectingMic');
-      if ApoCtl('install --restart-audio') <> 0 then
+      ResultCode := ApoCtl('install --restart-audio');
+      // 5: done, but Windows Audio keeps running without it until the next start of the PC.
+      if ResultCode = 5 then
+        SuppressibleMsgBox(CustomMessage('RestartToFinish'), mbInformation, MB_OK, IDOK)
+      else if ResultCode <> 0 then
         SuppressibleMsgBox(CustomMessage('ConnectFailed'), mbInformation, MB_OK, IDOK);
     end;
     // The browser data of the 1.x interface. As the user who started setup: it is in their profile.

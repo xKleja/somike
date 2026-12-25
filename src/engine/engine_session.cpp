@@ -390,7 +390,7 @@ void EngineSession::OnSetupFinished(const SetupJob& job, const core::ElevatedToo
         }
     } else {
         outcome = SetupOutcome::Ok;
-        message = (install ? "Connected to " : "Somike was removed from ") + job.mic_name + ".";
+        message = (install ? "Somike is set up on " : "Somike was removed from ") + job.mic_name + ".";
         if (install && !job.effect_pack.empty() && job.mic_id == controller_.selected_microphone_id() &&
             controller_.injector().effect_pack.empty()) {
             message += " " + job.effect_pack + " is off for this microphone until you remove Somike.";

@@ -36,6 +36,7 @@ TEST(AppState, StateMessageMatchesTheUiContract) {
     EXPECT_EQ(s["mics"][1]["installed"], false);
     EXPECT_EQ(s["injector"]["installed"], true);
     EXPECT_EQ(s["injector"]["needsUpdate"], false);
+    EXPECT_EQ(s["injector"]["notRunning"], false);
     EXPECT_EQ(s["sources"][0]["id"], "spotify.exe");
     EXPECT_EQ(s["sources"][0]["iconKey"], "spotify.exe");
     EXPECT_EQ(s["sources"][1]["system"], true);

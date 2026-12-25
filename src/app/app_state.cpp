@@ -64,6 +64,7 @@ std::string SerializeStateMessage(const UiState& s) {
           {"enhancementsOff", s.enhancements_off},
           {"needsUpdate", s.needs_update},
           {"micInUse", s.mic_in_use},
+          {"notRunning", s.not_running},
           {"effectPack", s.effect_pack}}},
         {"sources", std::move(sources)},
         {"sourceId", s.source_id},

@@ -54,7 +54,8 @@ using Report = std::vector<std::wstring>;
 [[nodiscard]] std::vector<EndpointId> EndpointsWithBackup();
 
 // --- Audio service -------------------------------------------------------------
-// Restarts "Windows Audio" (Audiosrv) so endpoint effect changes take effect.
+// Restarts "Windows Audio" (Audiosrv) so endpoint effect changes take effect,
+// and with it the services that depend on it.
 [[nodiscard]] HRESULT RestartAudioService(Report& report);
 
 }  // namespace somike::installer

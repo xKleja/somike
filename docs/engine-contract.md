@@ -35,7 +35,7 @@ only changes.
   "mics": [{ "id": "", "name": "Microphone (fifine Microphone)", "isDefault": true, "installed": true }],
   "micId": "", "micMutedInWindows": false,
   "injector": { "installed": true, "enhancementsOff": false, "needsUpdate": false,
-                "micInUse": false, "effectPack": "" },
+                "micInUse": false, "notRunning": false, "effectPack": "" },
   "sources": [{ "id": "spotify.exe", "name": "Spotify", "iconKey": "spotify.exe",
                 "running": true, "active": true, "system": false, "voiceChat": false }],
   "sourceId": "spotify.exe",
@@ -46,6 +46,9 @@ only changes.
 `sources` are apps that opened a sound connection, never all programs. Sound of helper programs (Edge WebView2, ...)
 counts for the app behind them. The last 8 apps the user chose stay listed with `running: false` while they are closed.
 `sourceId` is "" until something is chosen; it never becomes `system` by itself.
+
+`notRunning`: an app records from the microphone, but Windows has not loaded Somike's effect. Windows Audio has to
+restart once; running `setup` again does that.
 
 `effectPack` is non-empty when a Windows effect pack (e.g. Voice Clarity) is selected on the
 microphone and may keep Somike from running; `setup` switches it off and removing Somike brings

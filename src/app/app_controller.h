@@ -135,6 +135,7 @@ private:
     std::wstring mic_id_;
     bool mic_muted_ = false;
     core::InjectorStatus injector_{};
+    int unanswered_ = 0;  // status checks in a row where an app records, but the effect does not run
     bool outdated_ = false;  // see core::InstallationOutdated()
 
     bool live_requested_ = false;

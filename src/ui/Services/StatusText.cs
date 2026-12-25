@@ -22,7 +22,7 @@ internal static class StatusText
         var name = Name(state, longestName);
         return Phase(state) switch
         {
-            "live" when state.Injector.EnhancementsOff => WithoutApp(state),
+            "live" when Blocked(state) => WithoutApp(state),
             "live" => state.MuteMic || state.MicMutedInWindows ? $"Others hear {name}, not your voice" : $"Others hear {name} and your voice",
             "waiting" => $"Waiting for {name}",
             "error" => "Reconnecting",
@@ -37,7 +37,7 @@ internal static class StatusText
         if (state.View == "setup") return "";
         var app = App(state);
         var name = Name(state, LongestName);
-        var blocked = state.Injector.EnhancementsOff;
+        var blocked = Blocked(state);
         return Phase(state) switch
         {
             "live" when blocked => $"{Capital(name)} can't be sent until the microphone is repaired.",
@@ -57,6 +57,8 @@ internal static class StatusText
     /// <summary>The chosen sound contains the voices of a call: they would come back to the people in it.</summary>
     public static bool HearsItself(EngineState state) => App(state) is { System: true } or { VoiceChat: true };
 
+    /// <summary>Set up, but nothing reaches the microphone until it is repaired.</summary>
+    public static bool Blocked(EngineState state) => state.Injector.EnhancementsOff || state.Injector.NotRunning;
     private static string Phase(EngineState state) => state.Live.On ? state.Live.Phase : "off";
     private static AudioApp? App(EngineState state) => state.Sources.FirstOrDefault(a => a.Id == state.SourceId);
     private static string WithoutApp(EngineState state) => state.MicMutedInWindows ? "Others hear nothing" : "Others hear only your voice";

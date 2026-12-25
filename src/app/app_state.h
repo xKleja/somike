@@ -47,6 +47,7 @@ struct UiState {
     bool enhancements_off = false;
     bool needs_update = false;  // running setup again would improve the installation
     bool mic_in_use = false;    // an app has the microphone open (APO alive)
+    bool not_running = false;   // an app has it open, but Windows did not load the APO
     std::string effect_pack;    // Windows effect pack selected on the microphone, "" if none
 
     std::vector<UiSource> sources;

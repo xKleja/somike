@@ -23,7 +23,7 @@ public sealed record HomeView
     public static HomeView From(EngineState s)
     {
         var app = s.Sources.FirstOrDefault(a => a.Id == s.SourceId);
-        var blocked = s.Injector.EnhancementsOff;
+        var blocked = StatusText.Blocked(s);
         return new()
         {
             Ready = s.Sources.Count > 0 || s.View == "setup",

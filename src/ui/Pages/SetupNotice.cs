@@ -24,6 +24,9 @@ public sealed record SetupNotice(InfoBarSeverity Severity, string Title, string 
         if (s.Injector.EnhancementsOff)
             return new(InfoBarSeverity.Warning, "Windows switched off audio enhancements for this microphone",
                 "Somike can't send anything until this is repaired.", NoticeAction.Repair, "Repair");
+        if (s.Injector.NotRunning)
+            return new(InfoBarSeverity.Warning, "Somike isn't running on this microphone yet",
+                "Others can't hear the app. Windows Audio has to restart once: all sound pauses for a moment.", NoticeAction.Repair, "Repair");
         if (s.Injector.NeedsUpdate)
             return new(InfoBarSeverity.Warning, "Somike is out of date on this microphone",
                 "Some calls and games may not hear the app until this is repaired.", NoticeAction.Repair, "Repair");
