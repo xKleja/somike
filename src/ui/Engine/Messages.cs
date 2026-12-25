@@ -29,7 +29,7 @@ public sealed record EngineState
     public double Gain { get; init; } = 1;
     public bool MuteMic { get; init; }
 }
-public sealed record EngineSettings(Hotkey? LiveHotkey = null, bool LiveHotkeyFailed = false, bool OnlineSounds = false);
+public sealed record EngineSettings(Hotkey? LiveHotkey = null, bool LiveHotkeyFailed = false);
 public sealed record Preflight
 {
     public IReadOnlyList<string> UsingMic { get; init; } = [];
