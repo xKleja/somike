@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Somike.Engine;
+using Somike.Pages;
 using Somike.Services;
 using Somike.Tray;
 
@@ -16,6 +17,7 @@ public partial class App : Application
     private readonly SingleInstance? instance;
     private TrayController? tray;
     private AutoStop? autoStop;
+    private DispatcherQueueTimer? updateTimer;
     private string? updateAvailable;
     private bool uiVisible;
     private int ending;
@@ -77,6 +79,7 @@ public partial class App : Application
 
         autoStop = new AutoStop(Engine, Preferences, dispatcher);
         tray = new TrayController(instance!, Engine, dispatcher);
+        WatchForUpdates(dispatcher);
         if (Options.TrayCheck is { } report) { CheckTray(report); return; }
         if (Options.Live) Engine.Send("setLive", new { value = true });
         if (!Options.Tray) ShowWindow();
@@ -85,6 +88,18 @@ public partial class App : Application
             if (command.HasFlag(AppCommand.Live)) Engine.Send("setLive", new { value = true });
             if (command.HasFlag(AppCommand.Show)) ShowWindow();
         };
+    }
+
+    /// <summary>Asks at most once a day, and only if the user wants it. The result is a dot, never a message.</summary>
+    private void WatchForUpdates(DispatcherQueue dispatcher)
+    {
+        var updates = UpdateChecker.Shared;
+        updates.PropertyChanged += (_, _) => UpdateAvailable = updates.Available?.Version.ToString() ?? (Options.Demo == "update" ? UpdateAvailable : null);
+        updateTimer = dispatcher.CreateTimer();
+        updateTimer.Interval = TimeSpan.FromHours(1);
+        updateTimer.Tick += (_, _) => _ = updates.CheckIfDueAsync();
+        updateTimer.Start();
+        _ = updates.CheckIfDueAsync();
     }
 
     public void ShowWindow(string? page = null)
@@ -110,7 +125,9 @@ public partial class App : Application
     /// <summary>The engine sends levels only while someone can see them.</summary>
     internal void UpdateVisibility()
     {
-        if (Engine is null || ending != 0 || IsUiVisible == uiVisible) return;
+        if (Engine is null || ending != 0) return;
+        MicPage.SetWindowVisible(Window?.IsOnScreen == true);
+        if (IsUiVisible == uiVisible) return;
         uiVisible = !uiVisible;
         Engine.Send("ui.visible", new { value = uiVisible });
     }

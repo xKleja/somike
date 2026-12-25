@@ -12,6 +12,8 @@ namespace Somike.Engine;
 /// Scenarios: main, live, waiting, error, setup, busy, effectpack, nomic, empty, playing.
 /// Home and setup: voicechat, system, replace, nosource, noapps, longnames, enhancements, update, muted, repairing, repairfailed,
 /// driver, cancelled, failed, refused. My mic: voice, noaccess, micfailed, effectmissing.
+/// Soundboard and settings: loading (no library yet), many (500 sounds), hotkeytaken, update and offline (update check).
+/// Online searches: "zzz" finds nothing, "offline" fails, "slow" never ends. Now playing: media, media-paused, media-nocover, media-long.
 /// </summary>
 public sealed class DemoEngine : IEngine
 {
@@ -24,6 +26,8 @@ public sealed class DemoEngine : IEngine
     private SoundLibrary library;
     private PlayingState playing = new();
     private bool ready, visible, micVisible;
+    private readonly bool libraryPending;
+    private OnlineSound[] found = [];
     private double t;
 
     public event Action<string>? Received;
@@ -69,9 +73,17 @@ public sealed class DemoEngine : IEngine
             {
                 Id = $"s{i}", Name = n, DurationMs = (uint)(900 + i * 1450), Broken = i == 4,
                 Hotkey = i < 3 ? new Hotkey((uint)(0x61 + i), 0, $"Num {i + 1}") : new(),
+                Credit = i == 0 ? new("Air horn, short", "demo_user", "cc0", "https://freesound.org/people/demo/sounds/1/") : null,
             }).ToArray(),
         };
-        if (scenario == "playing") playing = new() { Playing = [new("s1", 900, 2350)] };
+        if (scenario == "playing") playing = new() { Playing = [new("s1", 900, 2350)], Loading = ["s3"] };
+        if (scenario == "many") library = library with { Sounds = Enumerable.Range(0, 500).Select(i => new Sound { Id = $"m{i}", Name = $"{names[i % 7]} {i + 1}", DurationMs = (uint)(600 + i * 317 % 90000) }).ToArray() };
+        if (scenario == "hotkeytaken")
+        {
+            settings = settings with { LiveHotkeyFailed = true };
+            library = library with { Settings = library.Settings with { StopHotkeyFailed = true }, Sounds = library.Sounds.Select(s => s.Id == "s1" ? s with { HotkeyFailed = true } : s).ToArray() };
+        }
+        libraryPending = scenario == "loading";
         Configure(scenario);
         timer = new Timer(_ => Tick(), null, 50, 50);
     }
@@ -101,7 +113,6 @@ public sealed class DemoEngine : IEngine
                 case "uninstall": state = state with { View = "setup", Injector = new(), Live = new() }; Emit(new { type = "setup.result", action = "uninstall", outcome = "ok", message = "" }); break;
                 case "app.set":
                     if (m["liveHotkey"] is { } key) settings = settings with { LiveHotkey = key.Deserialize<Hotkey>(Json) };
-                    if (m.ContainsKey("onlineSounds")) settings = settings with { OnlineSounds = B("onlineSounds") };
                     break;
                 case "mic.set":
                     var merged = JsonSerializer.SerializeToNode(voice.Settings, Json)!.AsObject();
@@ -132,10 +143,21 @@ public sealed class DemoEngine : IEngine
                     break;
                 case "sb.import": Emit(new { type = "toast", text = "Added 1 sound", tone = "info" }); return;
                 case "sb.search":
-                    Emit(new { type = "sb.results", query = S("query"), page = 1, pageCount = 3, total = 27, error = "", warning = "",
-                        items = Enumerable.Range(1, 9).Select(i => new OnlineSound($"o{i}", $"{S("query")} {i}", "demo", "cc0", "freesound", "https://freesound.org/", (uint)(700 * i))) });
+                    var query = S("query");
+                    var number = (uint)N("page");
+                    if (query == "slow") return;
+                    found = query is "zzz" or "offline" ? [] : Enumerable.Range(1, 9).Select(i => i % 3 == 0
+                        ? new OnlineSound($"o{number}-{i}", $"{query} {i}", Source: "myinstants", Url: $"https://www.myinstants.com/{query}{number}-{i}/", License: "unknown")
+                        : new OnlineSound($"o{number}-{i}", i == 4 ? $"{query} in a large hall with a very long title" : $"{query} {i}", "demo_user", "cc0", "freesound", $"https://freesound.org/{query}{number}-{i}/", (uint)(700 * i))).ToArray();
+                    Emit(new { type = "sb.results", query, page = number, pageCount = found.Length > 0 ? 3 : 0, total = found.Length * 3, error = query == "offline" ? "Openverse can't be reached." : "", warning = "", items = found });
                     return;
-                case "sb.preview" or "sb.add": Emit(new { type = "sb.online", id = S("id"), state = S("cmd") == "sb.add" ? "added" : "previewing" }); return;
+                case "sb.preview": Emit(new { type = "sb.online", id = S("id"), state = "previewing" }); return;
+                case "sb.add":
+                    if (found.FirstOrDefault(o => o.Id == S("id")) is not { } o) return;
+                    Emit(new { type = "sb.online", id = o.Id, state = "adding" });
+                    library = library with { Sounds = [.. library.Sounds, new Sound { Id = "a" + o.Id, Name = o.Title, DurationMs = Math.Max(o.DurationMs, 1500), Credit = new(o.Title, o.Creator, o.License, o.Url) }] };
+                    Emit(new { type = "sb.online", id = o.Id, state = "added" });
+                    break;
                 default: return;
             }
             PushAll();
@@ -156,8 +178,6 @@ public sealed class DemoEngine : IEngine
     /// <summary>States that differ from "main" in one thing.</summary>
     private void Configure(string scenario)
     {
-        // A screenshot is taken before anything reports the window as visible.
-        visible = state.Live.Phase == "live" || scenario is "voicechat" or "system" or "replace" or "longnames" or "muted";
         void Source(string id) => state = state with { SourceId = id, Live = new(true, "live") };
         void Problem(Injector injector) => state = state with { Injector = injector };
         void Outcome(string outcome, string message = "") => result = new { type = "setup.result", action = "install", outcome, message };
@@ -204,6 +224,7 @@ public sealed class DemoEngine : IEngine
         Emit(new { type = "state", state });
         Emit(new { type = "app.settings", settings });
         Emit(new { type = "mic.state", settings = voice.Settings, monitor = voice.Monitor, test = voice.Test });
+        if (libraryPending) return;
         Emit(new { type = "sb.library", library });
         Emit(new { type = "sb.playing", playing = playing.Playing, loading = playing.Loading });
     }

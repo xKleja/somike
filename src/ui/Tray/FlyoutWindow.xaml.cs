@@ -57,6 +57,15 @@ public sealed partial class FlyoutWindow : Window
         AppWindow.MoveAndResize(new RectInt32(OffScreen, OffScreen, 540, 480));
         AppWindow.Show(false);
         DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => { if (!IsOpen) AppWindow.Hide(); });
+        _ = LearnSongAsync();
+    }
+
+    /// <summary>Asks once what is playing, so that the flyout opens in its final height.</summary>
+    private async Task LearnSongAsync()
+    {
+        NowPlaying.SetActive(true);
+        await Task.Delay(1000);
+        if (!IsOpen) NowPlaying.SetActive(false);
     }
 
     internal void Open(NativeRect icon, bool byKeyboard)
@@ -103,6 +112,7 @@ public sealed partial class FlyoutWindow : Window
             engine.IconsChanged -= FillApps;
             engine.Level -= OnLevel;
         }
+        NowPlaying.FetchCovers = open && App.Current.Preferences.FetchCovers;
         NowPlaying.SetActive(open);
         App.Current.UpdateVisibility();
     }

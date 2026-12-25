@@ -24,7 +24,6 @@ public sealed partial class NowPlayingCard : UserControl
 
     private readonly INowPlayingSource source;
     private readonly DispatcherQueueTimer clock;
-    private XamlRoot? host;
     private NowPlayingTrack? track;
     private SongKey? song;
     private byte[]? shownCover;
@@ -40,16 +39,13 @@ public sealed partial class NowPlayingCard : UserControl
         clock = queue.CreateTimer();
         clock.Interval = TimeSpan.FromMilliseconds(500);
         clock.Tick += (_, _) => ShowPosition();
-        Loaded += (_, _) => { host = XamlRoot; host.Changed += OnHostChanged; Activate(host.IsHostVisible); };
-        Unloaded += (_, _) => { if (host is not null) host.Changed -= OnHostChanged; Activate(false); };
     }
 
     /// <summary>Look for missing album covers online. Off until the owner passes the user's preference.</summary>
     public bool FetchCovers { get; set; }
 
-    private void OnHostChanged(XamlRoot sender, XamlRootChangedEventArgs args) => Activate(sender.IsHostVisible);
-
-    private void Activate(bool value)
+    /// <summary>The flyout calls this when it is shown and hidden. The last song shows at once, then follows Windows.</summary>
+    public void SetActive(bool value)
     {
         if (active == value) return;
         active = value;
