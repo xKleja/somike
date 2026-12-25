@@ -48,7 +48,7 @@ TEST(AppState, StateMessageMatchesTheUiContract) {
     EXPECT_EQ(s["sources"][1]["voiceChat"], true);
     EXPECT_FALSE(s.contains("level"));  // its own message: it changes all the time
     EXPECT_DOUBLE_EQ(s["gain"].get<double>(), 1.25);
-    for (const char* key : {"setup", "micMutedInWindows", "muteMic"}) {
+    for (const char* key : {"setup", "micMutedInWindows", "micMuteInDevice", "muteMic"}) {
         EXPECT_TRUE(s.contains(key)) << key;
     }
 }

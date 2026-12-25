@@ -59,6 +59,7 @@ std::string SerializeStateMessage(const UiState& s) {
         {"mics", std::move(mics)},
         {"micId", s.mic_id},
         {"micMutedInWindows", s.mic_muted_in_windows},
+        {"micMuteInDevice", s.mic_mute_in_device},
         {"injector",
          {{"installed", s.installed},
           {"enhancementsOff", s.enhancements_off},

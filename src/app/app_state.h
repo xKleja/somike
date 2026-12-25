@@ -42,6 +42,7 @@ struct UiState {
     std::vector<UiMic> mics;
     std::string mic_id;
     bool mic_muted_in_windows = false;
+    bool mic_mute_in_device = false;  // see core::EndpointMute
 
     bool installed = false;
     bool enhancements_off = false;

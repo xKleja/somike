@@ -48,6 +48,33 @@ private:
     std::atomic<std::uint64_t> read_{0};
 };
 
+// When to open the microphone again after it failed, and what to show
+// meanwhile. Pure, so it is unit-tested.
+class MicRetry {
+public:
+    void Reset() noexcept { *this = MicRetry{}; }
+    // An attempt starts.
+    void Started() noexcept { waiting_ = true; }
+    void Succeeded(std::uint64_t now_ms) noexcept;
+    // Returns true if this is news: another error than the last time.
+    bool Failed(std::uint64_t now_ms, HRESULT error) noexcept;
+
+    // Something changed that may have helped: do not wait any longer.
+    void Soon() noexcept { next_ms_ = 0; }
+
+    [[nodiscard]] bool waiting() const noexcept { return waiting_; }
+    [[nodiscard]] bool Due(std::uint64_t now_ms) const noexcept { return !waiting_ && now_ms >= next_ms_; }
+    [[nodiscard]] MicTestState state() const noexcept { return state_; }
+
+private:
+    MicTestState state_ = MicTestState::Off;
+    bool waiting_ = false;
+    unsigned failures_ = 0;
+    HRESULT error_ = S_OK;
+    std::uint64_t next_ms_ = 0;
+    std::uint64_t running_since_ms_ = 0;
+};
+
 class VoiceController final : private core::IMicSink, private core::IRenderSource {
 public:
     VoiceController() = default;
@@ -63,6 +90,9 @@ public:
     // selected microphone while it is shown.
     void Tick(std::uint64_t now_ms, const dsp::VoiceParams& params, const std::wstring& mic_id);
 
+    // Try a microphone that did not open again at the next tick.
+    void RetrySoon() noexcept { test_.Soon(); }
+
     // The page is on screen: opens/closes the microphone.
     void SetMeterVisible(bool visible, const std::wstring& mic_id);
     [[nodiscard]] bool meter_visible() const noexcept { return visible_; }
@@ -71,14 +101,18 @@ public:
     void SetMonitor(bool on);
     [[nodiscard]] bool monitoring() const noexcept { return monitor_.load(); }
 
-    [[nodiscard]] MicTestState test_state() const noexcept;
+    // The last result: a retry in the background does not show until it succeeds.
+    [[nodiscard]] MicTestState test_state() const noexcept { return test_.state(); }
 
     // Current levels (call ~20x per second while visible).
     [[nodiscard]] UiVoiceMeter ReadMeter(std::uint64_t now_ms);
 
 private:
     bool EnsureRing();
+    // Opens the microphone. After a failure the next attempt waits longer each time.
     void StartTest(std::uint64_t now_ms, const std::wstring& mic_id);
+    // Follows what the capture thread reports; call before reading test_state_.
+    void UpdateTestState(std::uint64_t now_ms);
 
     void OnMicAudio(const float* frames, std::size_t frame_count) noexcept override;
     bool Render(float* out, std::size_t frames) noexcept override;
@@ -89,7 +123,7 @@ private:
 
     bool visible_ = false;
     std::uint64_t running_since_ms_ = 0;  // 0 while the microphone is not open
-    std::uint64_t next_test_attempt_ms_ = 0;
+    MicRetry test_;
     std::uint64_t next_output_attempt_ms_ = 0;
     std::uint64_t last_meter_request_ms_ = 0;
     std::uint64_t last_read_ms_ = 0;
