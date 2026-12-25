@@ -1,7 +1,9 @@
 <Page x:Class="Somike.Pages.HomePage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       xmlns:tk="using:CommunityToolkit.WinUI.Controls" xmlns:controls="using:Somike.Controls" xmlns:pages="using:Somike.Pages">
   <ScrollViewer>
-    <StackPanel Margin="{StaticResource PagePadding}" MaxWidth="{StaticResource PageMaxWidth}">
+    <!-- The grid takes the full width: a ScrollViewer does not centre a panel again when only the window changes. -->
+    <Grid Padding="{StaticResource PagePadding}">
+    <StackPanel MaxWidth="{StaticResource PageMaxWidth}">
       <TextBlock Text="{x:Bind PageTitle(View.Setup), Mode=OneWay}" Style="{StaticResource TitleTextBlockStyle}" Margin="0,0,0,16" AutomationProperties.HeadingLevel="Level1"/>
       <pages:SetupView x:Name="SetupContent" x:Load="{x:Bind View.Setup, Mode=OneWay}"/>
 
@@ -81,6 +83,7 @@
         </tk:SettingsCard>
       </StackPanel>
     </StackPanel>
+    </Grid>
     <VisualStateManager.VisualStateGroups>
       <VisualStateGroup>
         <VisualState>

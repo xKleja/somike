@@ -172,7 +172,9 @@ public sealed partial class SoundboardPage : Page
         HeaderPanel.Width = width - TileGap;
         MorePanel.Width = width;
         var columns = Math.Max(1, Math.Floor(width / (MinTileWidth + TileGap)));
-        tileWidth = Math.Floor(width / columns);
+        // Whole screen pixels, rounded down: tiles that are a fraction too wide drop a column.
+        var scale = XamlRoot?.RasterizationScale ?? 1;
+        tileWidth = Math.Floor((width * scale - 1) / columns) / scale;
         SetTileWidth(Board);
         SetTileWidth(MoreBoard);
     }
