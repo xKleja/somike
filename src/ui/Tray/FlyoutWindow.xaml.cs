@@ -137,7 +137,7 @@ public sealed partial class FlyoutWindow : Window
         SetupPanel.Visibility = ready ? Visibility.Collapsed : Visibility.Visible;
         SetupText.Text = state.Setup.Busy ? "Setting up your microphone." : "Somike is not set up on this microphone yet.";
         SetupButton.IsEnabled = !state.Setup.Busy;
-        TitleText.Text = StatusText.Title(state);
+        TitleText.Text = StatusText.Title(state, 18);
         DetailText.Text = StatusText.Detail(state);
         LiveSwitch.IsOn = state.Live.On;
         if (state.Live.Phase != "live") LevelBar.Clear();

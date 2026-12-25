@@ -2,7 +2,7 @@
              IsTabStop="False" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw">
   <UserControl.Resources>
     <Style x:Key="Segment" TargetType="Border">
-      <Setter Property="Height" Value="10"/>
+      <Setter Property="Height" Value="8"/>
       <Setter Property="CornerRadius" Value="1"/>
       <Setter Property="Background" Value="{ThemeResource ControlStrongFillColorDisabledBrush}"/>
     </Style>

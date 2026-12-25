@@ -30,7 +30,7 @@ public static class SetupText
     /// <summary>Windows settings of this microphone that setup changes, or "".</summary>
     public static string Changes(Preflight? check) => check switch
     {
-        { EffectPack.Length: > 0 } => $"{check.EffectPack} will be switched off for this microphone. It would keep Somike from working.",
+        { EffectPack.Length: > 0 } => $"{check.EffectPack} will be switched off for this microphone. It would keep Somike from sending.",
         { EnhancementsOff: true } => "Windows audio enhancements will be switched on for this microphone. Somike needs them.",
         _ => "",
     };

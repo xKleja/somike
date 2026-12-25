@@ -21,6 +21,8 @@
           <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="16">
             <TextBlock x:Name="AdviceText" Grid.ColumnSpan="2" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" Margin="0,0,0,16"/>
             <TextBlock Grid.Row="1" Text="Your voice"/>
+            <!-- Keeps the column as wide as with the second meter. -->
+            <TextBlock Grid.Row="1" Text="Others hear" Opacity="0" AutomationProperties.AccessibilityView="Raw"/>
             <controls:LevelMeter x:Name="VoiceMeter" Grid.Row="1" Grid.Column="1" Minimum="-60" Maximum="0" GoodFrom="-18" GoodTo="-6" VerticalAlignment="Center"/>
             <!-- Below the good range: -60 to -18, -18 to -6 and -6 to 0 dB. -->
             <Grid Grid.Row="2" Grid.Column="1" ColumnDefinitions="42*,12*,6*">
@@ -93,7 +95,7 @@
             </tk:SettingsCard>
             <tk:SettingsCard Header="Your voice now" Description="On the same scale as the limit.">
               <Grid ColumnDefinitions="200,Auto" ColumnSpacing="12">
-                <controls:LevelMeter x:Name="GateMeter" Minimum="-80" Maximum="-10" VerticalAlignment="Center"/>
+                <controls:LevelMeter x:Name="GateMeter" Segments="16" Minimum="-80" Maximum="-10" VerticalAlignment="Center"/>
                 <TextBlock Grid.Column="1" Text="+24 dB" Opacity="0" AutomationProperties.AccessibilityView="Raw"/>
               </Grid>
             </tk:SettingsCard>

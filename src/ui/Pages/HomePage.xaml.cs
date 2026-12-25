@@ -118,6 +118,7 @@ public sealed partial class HomePage : Page, INotifyPropertyChanged
     private string PageTitle(bool setup) => setup ? "Set up Somike" : "Home";
     private Visibility ShowMain(HomeView view) => Show(view.Ready && !view.Setup);
     private Visibility Show(bool value) => value ? Visibility.Visible : Visibility.Collapsed;
+    private Visibility ShowText(string text) => text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     private string SwitchText(bool on) => on ? "Stop" : "Start";
     private Style SwitchStyle(bool on) => (Style)Application.Current.Resources[on ? "DefaultButtonStyle" : "AccentButtonStyle"];
     private double Percent(double gain) => gain * 100;

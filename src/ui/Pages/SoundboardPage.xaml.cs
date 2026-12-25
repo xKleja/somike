@@ -103,7 +103,7 @@ public sealed partial class SoundboardPage : Page
         if (!library.Ready)
         {
             Notice.Severity = InfoBarSeverity.Informational;
-            Notice.Message = "Only you can hear these sounds. Set up Somike on your microphone so that others hear them too.";
+            Notice.Message = "Only you can hear these sounds. Set up Somike so others hear them too.";
             NoticeButton.Content = "Go to Home";
             NoticeButton.Tag = null;
         }

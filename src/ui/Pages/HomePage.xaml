@@ -13,15 +13,15 @@
         <Border x:Name="Card" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
                 CornerRadius="{ThemeResource ControlCornerRadius}" Padding="16,20,16,12" SizeChanged="OnSpaceChanged">
           <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="16">
-            <controls:AppIcon Source="{x:Bind View.App, Mode=OneWay}" Width="40" Height="40" VerticalAlignment="Top" Margin="0,4,0,0"/>
-            <StackPanel x:Name="StatusBlock" Grid.Column="1">
+            <controls:AppIcon Source="{x:Bind View.App, Mode=OneWay}" Width="40" Height="40" VerticalAlignment="Center"/>
+            <Grid x:Name="StatusBlock" Grid.Column="1"><StackPanel VerticalAlignment="Center">
               <TextBlock x:Name="StatusTitle" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
-              <Grid ColumnDefinitions="Auto,*">
+              <Grid ColumnDefinitions="Auto,*" Visibility="{x:Bind ShowText(View.Detail), Mode=OneWay}">
                 <FontIcon Glyph="&#xE7BA;" FontSize="14" Margin="0,3,6,0" VerticalAlignment="Top" Foreground="{ThemeResource SystemFillColorCautionBrush}"
                           Visibility="{x:Bind Show(View.Caution), Mode=OneWay}" AutomationProperties.AccessibilityView="Raw"/>
                 <TextBlock Grid.Column="1" Text="{x:Bind View.Detail, Mode=OneWay}" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
               </Grid>
-            </StackPanel>
+            </StackPanel></Grid>
             <Button x:Name="SwitchButton" Grid.Column="2" MinWidth="120" VerticalAlignment="Center" Click="OnSwitch"
                     Content="{x:Bind SwitchText(View.On), Mode=OneWay}" Style="{x:Bind SwitchStyle(View.On), Mode=OneWay}" IsEnabled="{x:Bind View.CanSwitch, Mode=OneWay}"/>
 

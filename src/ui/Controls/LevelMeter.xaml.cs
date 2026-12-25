@@ -10,20 +10,38 @@ namespace Somike.Controls;
 /// </summary>
 public sealed partial class LevelMeter : UserControl
 {
-    private const int Count = 40;
     private const double UnlitGood = 0.4;
-    private readonly Border[] rest = new Border[Count], lit = new Border[Count];
+    private Border[] rest = [], lit = [];
+    private int count;
     private double minimum, maximum = 1, value, goodFrom = double.NaN, goodTo = double.NaN;
     private int shown;
 
     public LevelMeter()
     {
         InitializeComponent();
-        for (var i = 0; i < Count; i++)
+        Segments = 40;
+    }
+
+    /// <summary>Fewer for a short meter, so that the segments keep their shape.</summary>
+    public int Segments
+    {
+        get => count;
+        set
         {
-            Track.ColumnDefinitions.Add(new());
-            Track.Children.Add(rest[i] = Segment("Segment", i, 1));
-            Track.Children.Add(lit[i] = Segment("LitSegment", i, 0));
+            if (value == count || value < 1) return;
+            count = value;
+            shown = 0;
+            Track.Children.Clear();
+            Track.ColumnDefinitions.Clear();
+            (rest, lit) = (new Border[count], new Border[count]);
+            for (var i = 0; i < count; i++)
+            {
+                Track.ColumnDefinitions.Add(new());
+                Track.Children.Add(rest[i] = Segment("Segment", i, 1));
+                Track.Children.Add(lit[i] = Segment("LitSegment", i, 0));
+            }
+            MarkRange();
+            Show();
         }
     }
 
@@ -38,7 +56,7 @@ public sealed partial class LevelMeter : UserControl
     private void Show()
     {
         var part = (value - minimum) / (maximum - minimum);
-        var next = part > 0 ? (int)Math.Round(Math.Min(part, 1) * Count) : 0;
+        var next = part > 0 ? (int)Math.Round(Math.Min(part, 1) * count) : 0;
         // Only the segments between the old and the new level change.
         for (; shown < next; shown++) lit[shown].Opacity = 1;
         for (; shown > next; shown--) lit[shown - 1].Opacity = 0;
@@ -47,8 +65,8 @@ public sealed partial class LevelMeter : UserControl
     private void MarkRange()
     {
         if (!(minimum <= goodFrom && goodFrom < goodTo && goodTo <= maximum)) return;
-        var step = (maximum - minimum) / Count;
-        for (var i = 0; i < Count; i++)
+        var step = (maximum - minimum) / count;
+        for (var i = 0; i < count; i++)
         {
             var middle = minimum + (i + 0.5) * step;
             var good = middle > goodFrom && middle < goodTo;
