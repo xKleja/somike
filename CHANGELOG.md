@@ -14,13 +14,13 @@ into your real microphone with the audio engine by [Eric-MR](https://github.com/
 new: a native Windows 11 app that lives next to the clock.
 
 ### Added
-- An icon next to the clock. A click opens a small window with the app, the volume and the microphone, a right-click
-  the menu. Closing the main window keeps Somike running.
+- An icon next to the clock. A click opens a small window to pick the app, set its volume and turn it on; a right-click
+  opens the menu. Closing the main window keeps Somike running.
 - The small window shows the current song with its cover and lets you pause and skip, for every player that Windows
   knows. If a player shares no cover, Somike looks one up at MusicBrainz and the Cover Art Archive; this can be
   switched off.
-- **My mic** changes your own voice in every app, also while Somike is closed: volume from -24 to +24 dB with
-  automatic setup, noise suppression ([RNNoise](https://github.com/xiph/rnnoise), adds about 20 ms), low-rumble cut,
+- **My mic** changes your own voice in every app, also while Somike is closed: volume from -24 to +24 dB,
+  noise suppression ([RNNoise](https://github.com/xiph/rnnoise), adds about 20 ms), low-rumble cut,
   even loudness, a noise gate and a limiter that prevents distortion. Only the limiter is on at first.
 - Before Somike connects a microphone, it shows which calls and games are running, because Windows sound stops for a
   second. It also finds Windows effect packs such as Voice Clarity that keep Somike from running.
