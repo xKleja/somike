@@ -1,188 +1,99 @@
-# Building, testing and debugging
+# Building, testing and releasing
 
-## Prerequisites
+## What you need
 
-- Windows 11 x64 (or Windows Server 2022 and newer: build 20348+)
-- Visual Studio 2022/2026 **or** Build Tools with the *Desktop development
-  with C++* workload (MSVC v14.3x+, Windows SDK 10.0.22621+; developed with
-  MSVC 14.52 and SDK 10.0.26100)
-- CMake 3.25+ and Ninja (`winget install Kitware.CMake Ninja-build.Ninja`)
-- Network access on first configure (GoogleTest, nlohmann/json, RNNoise and the
-  WebView2 SDK are fetched and hash-checked)
-- Node.js 20+ for the UI tools (`tools/ui-dev`) and the website (`website`)
+- Windows 11 x64
+- Visual Studio 2022 or newer, or its Build Tools, with *Desktop development with C++* and the Windows SDK 10.0.26100
+- CMake 3.25+ and Ninja. Visual Studio brings both; the scripts find its Ninja, CMake must be on `PATH`
+  (`winget install Kitware.CMake`)
+- The [.NET 10 SDK](https://dotnet.microsoft.com/download). If `dotnet` on `PATH` is an older one, set `SOMIKE_DOTNET`
+  to the right `dotnet.exe`
+- For the setup program: Inno Setup 6.7+ (`winget install JRSoftware.InnoSetup`)
+- PowerShell 7 and, for the first build, network access: GoogleTest, nlohmann/json and RNNoise are fetched and
+  hash-checked by CMake, the .NET packages come from nuget.org
 
-## Build
+## Scripts
 
-From any PowerShell (the script imports the MSVC environment itself):
+| Command | Result |
+|---|---|
+| `./scripts/build.ps1` | Engine, debug build and unit tests, in `build/debug/bin` |
+| `./scripts/build.ps1 -Preset ci` | Engine as in CI: release, warnings are errors, in `build/ci/bin` |
+| `./scripts/build-ui.ps1` | App in `build/ui`, for development |
+| `./scripts/build-ui.ps1 -Screenshots build/shots` | The same, plus pictures of the pages with demo data |
+| `./scripts/publish.ps1` | Engine (`ci`), tests and app as they are shipped, in `build/payload` |
+| `./scripts/publish.ps1 -Installer` | The same, plus `build/installer/Somike-Setup-<version>.exe` |
 
-```powershell
-./scripts/build.ps1                    # Debug, build + tests
-./scripts/build.ps1 -Preset release    # Release
-./scripts/build.ps1 -Preset ci         # Release, warnings as errors (as in CI)
-./scripts/build.ps1 -NoTests -Clean
-```
+`-Jobs 4` limits how many processors a build uses. Files:
 
-Or from a *Developer PowerShell for VS*:
+| File | What it is |
+|---|---|
+| `Somike.exe` | The app (`src/ui`, C# and WinUI 3) |
+| `somike_engine.dll` | The engine: finds apps, captures sound, soundboard, hotkeys ([contract](engine-contract.md)) |
+| `somike_apo.dll` | The audio effect that Windows loads into `audiodg.exe` |
+| `somike-apoctl.exe` | Connects and disconnects microphones; the part that needs administrator rights |
+| `somike-selftest.exe` | Checks the whole chain on a real microphone |
 
-```powershell
-cmake --preset debug
-cmake --build --preset debug
-ctest --preset debug
-```
+The app contains .NET and the Windows App SDK. `src/ui/Somike.csproj` keeps that small: only the WinUI packages,
+unused code trimmed, one language. Trimming leaves `Somike.dll` itself alone, but the published app can still behave
+differently from a development build, so check changes with `publish.ps1` too.
 
-Output: `build/<preset>/bin/` holds `somike.exe`, `somike-apoctl.exe` and
-`somike_apo.dll` side by side. `cmake --install build/release` produces a
-portable folder (the content of the setup program).
+## Working on the interface
 
-## Setup program
+`Somike.exe --demo` runs with made-up devices and apps and never touches audio. `--demo live`, `--demo setup` and
+others show certain states, see `src/ui/Engine/DemoEngine.cs`. `--screenshot file.png --page mic --theme dark` draws
+a page off screen and ends.
 
-[`packaging/somike.iss`](../packaging/somike.iss) (Inno Setup 6.3+) builds
-`Somike-Setup-<version>.exe`:
-
-```powershell
-winget install JRSoftware.InnoSetup        # once (--scope user works without admin)
-./scripts/build.ps1 -Preset release
-./scripts/build-installer.ps1 -DownloadWebView2   # -> build/installer/
-```
-
-`-DownloadWebView2` bundles Microsoft's WebView2 bootstrapper (signature is
-checked), which the setup program runs only when the WebView2 Runtime is
-missing. What the setup program does on install, update and uninstall is
-described at the top of the script.
-
-## Testing on other machines
-
-[`scripts/smoke-test.ps1`](../scripts/smoke-test.ps1) installs a setup
-program, checks files and registration, starts the real app and drives its UI
-(`tools/ui-dev/drive.mjs`), updates it while it runs, uninstalls it and checks
-that nothing is left behind. Run it elevated on a **test** machine (it
-uninstalls Somike at the end):
+## Trying the audio effect
 
 ```powershell
-./scripts/smoke-test.ps1 -Setup build/installer/Somike-Setup-1.0.0.exe
+cd build/ci/bin
+./somike-apoctl list                      # microphones
+./somike-apoctl install --dry-run         # what would change
+# in an elevated shell; sound stops for a second:
+./somike-apoctl install --restart-audio
+./somike-apoctl status                    # "consumer (APO): last seen N ms ago"
+./somike-apoctl uninstall --all --restart-audio
 ```
 
-CI runs it for every push and pull request on fresh GitHub-hosted VMs
-([`smoke-test.yml`](../.github/workflows/smoke-test.yml)): Windows Server 2022
-(build 20348, the oldest supported Windows) and Windows Server 2025 (build
-26100, the base of Windows 11 24H2), and checks that setup refuses Windows 11
-ARM64. Results, logs and a screenshot of the real window are uploaded as
-`smoke-*` artifacts and shown in the run summary.
+The effect only runs while an app uses the microphone.
 
-The hosted VMs have **no audio devices**, and GitHub's runners cannot load a
-virtual audio driver (no test signing; Windows Server only accepts
-Microsoft-certified kernel drivers), so the audio path itself (APO in
-`audiodg.exe`, raw/communications modes) is verified on real hardware with
-`somike-selftest --modes`.
+- `somike-selftest` plays a quiet 1 kHz tone, routes it, records the microphone and prints the level. Expect
+  `RESULT: PASS`. `--modes` checks every way in which apps record; Discord uses raw mode. Leave calls first.
+- The effect logs what happens outside of audio processing to `%ProgramData%\Somike\apo.log`. It doesn't use
+  `OutputDebugString`: with a listener attached, calls can block for seconds, and Windows then turns off all effects.
+- To debug it, attach an elevated debugger to `audiodg.exe` while an app records. Breakpoints in `APOProcess` stop
+  all sound.
+- If Windows turned effects off after a failure, `somike-apoctl status` says "Audio enhancements: DISABLED".
+  `install` turns them on again.
+- Engine log: `%LOCALAPPDATA%\Somike\somike.log`. Crashes of the app: `crash.log` in the same folder.
+
+With *Smart App Control* on, Windows runs no unsigned programs. That includes your own builds and the unit tests, so
+build on a PC without it or in CI.
+
+## Testing the setup program
+
+[`scripts/smoke-test.ps1`](../scripts/smoke-test.ps1) installs a setup program, checks files, permissions and
+registration, opens every page, updates over the running app and uninstalls. It changes the machine and removes
+Somike, so it only starts on GitHub's machines or where `SOMIKE_TEST_MACHINE` is set.
+
+CI runs it for every push to `main` and every pull request on Windows Server 2025 (the base of Windows 11 24H2),
+once from nothing and once over the original Somike 1.0.0. It also checks that setup refuses Windows older than 11
+and ARM64. These machines have no microphone, so the sound itself needs `somike-selftest --modes` on real hardware.
+
+For work on the packaging alone, `publish.ps1 -DryRun -Installer` accepts missing files and marks the result with
+`-dryrun`.
 
 ## Releases
 
-Releases are built by GitHub Actions
-([`.github/workflows/release.yml`](../.github/workflows/release.yml)) when a
-tag `v<version>` is pushed:
+1. Set the version in `CMakeLists.txt` and in `src/ui/Somike.csproj`. A test version has a suffix such as `-beta.1`:
+   `SOMIKE_VERSION_SUFFIX` in the first, part of `<Version>` in the second.
+2. Give the changes in `CHANGELOG.md` a heading `## [x.y.z] - YYYY-MM-DD` and update the links at the end.
+   `./scripts/release-notes.ps1 -Version x.y.z -OutFile build/notes.md` shows the release text.
+3. Merge to `main`, then `git tag -a v2.0.0 -m "Somike 2.0.0"` and `git push origin v2.0.0`.
 
-1. Set the version in `CMakeLists.txt` (`project(... VERSION x.y.z)` and
-   `SOMIKE_VERSION_SUFFIX`: `""` for a final release such as `1.0.0`, or
-   e.g. `-beta.1` for a test version).
-2. Move the *Unreleased* entries in `CHANGELOG.md` under a new
-   `## [x.y.z-suffix] - YYYY-MM-DD` heading and update the links at the end.
-3. Merge to `main` (through a pull request), then tag and push:
-   `git tag -a v1.0.0 -m "Somike 1.0.0"` and `git push origin v1.0.0`.
+[`release.yml`](../.github/workflows/release.yml) stops if the tag, both versions and the changelog don't match. It
+builds, tests and smoke-tests like CI, then publishes the setup program, the debug symbols and `SHA256SUMS.txt`
+with an attestation that says from which commit GitHub built them. Versions with a suffix become pre-releases,
+which the update check of the app doesn't offer.
 
-The workflow refuses a tag that differs from the CMake version, builds the
-`ci` preset, runs the tests, builds the setup program, smoke-tests it on the
-fresh VMs above and only then publishes `Somike-Setup-<version>.exe`, a
-symbols zip (PDBs) and `SHA256SUMS.txt` with build provenance attestations.
-Versions with a suffix (`-beta.N`, `-rc.N`) are published as
-**pre-releases**, others as the **latest release**; the release notes are the
-matching `CHANGELOG.md` section. After a successful release the website
-workflow ([`website.yml`](../.github/workflows/website.yml)) rebuilds the
-website, so its download button offers the newest final release (a
-pre-release only while there is no final one).
-
-## Smart App Control / WDAC
-
-If Smart App Control is in *enforce* mode (check
-`HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy\VerifiedAndReputablePolicyState`,
-where `1` = enforce), Windows refuses to run unsigned binaries. That includes
-`somike_tests.exe` (so `ctest` fails with "Error running test executable") and
-the APO inside `audiodg.exe`. Options: build and test in CI (GitHub-hosted
-runners don't enforce SAC), sign your builds, or develop on a machine/VM
-without SAC. Code Integrity events are logged under
-*Applications and Services Logs > Microsoft > Windows > CodeIntegrity*.
-
-## Trying the injector
-
-```powershell
-cd build/release/bin
-./somike-apoctl list                          # find your microphone
-./somike-apoctl install --dry-run             # see what would change
-# elevated prompt:
-./somike-apoctl install --restart-audio
-./somike-apoctl status                        # "consumer (APO): last seen N ms ago"
-```
-
-The consumer heartbeat only updates while some application has the
-microphone open (e.g. Windows Sound settings > microphone test, or Discord).
-Undo everything with `somike-apoctl uninstall --all --restart-audio`.
-
-## Debugging the APO
-
-- `somike-selftest` (in the build output, and installed next to `somike.exe`) checks the whole
-  chain on the default microphone: it plays a quiet 1 kHz tone, routes it,
-  records the microphone and prints the tone level per phase. Expect
-  `RESULT: PASS` with the tone at about -26 dBFS while routing.
-- `somike-selftest --modes` records once per capture processing mode
-  (default, communications, raw, communications+raw). Voice apps differ here:
-  Discord records in raw mode. Every mode must show the tone; if raw fails,
-  Somike is still registered as a stream effect (run `install` to upgrade).
-  `--listen <s> --mode raw` listens like such an app.
-- The APO logs non-real-time events (instance creation, `Initialize`, format
-  negotiation, `LockForProcess`, ring mapping) to `%ProgramData%\Somike\apo.log`.
-  It deliberately does **not** use `OutputDebugString` inside `audiodg.exe`:
-  with a listener such as DebugView attached, each call can block for seconds,
-  Windows then treats the effect as hung and switches "Audio enhancements" off.
-- To debug interactively, attach an elevated debugger to `audiodg.exe` *after*
-  starting a capture stream. Breakpoints in `APOProcess` stall all audio.
-- If Windows switched effects off after APO failures, `somike-apoctl status`
-  shows "Audio enhancements: DISABLED"; `install` re-enables them.
-- `somike.exe` logs to `%LOCALAPPDATA%\Somike\somike.log`.
-
-## Working on the UI
-
-The UI is plain HTML/CSS/JS in `src/app/ui`, embedded into `somike.exe` as
-resources. Two ways to iterate quickly:
-
-- **In a browser, with a mock backend**: `node tools/ui-dev/serve.mjs`, then
-  open `http://localhost:5799/?scenario=ready` (also `setup`, `live`,
-  `waiting`, `enhancements`, `update`, `empty`; add `&still` for screenshots).
-- **Test matrix**: with the preview server running,
-  `node tools/ui-dev/matrix.mjs` renders every scenario plus edge cases (long
-  names, many apps, no microphone, errors, menu, toast) in headless Edge at
-  six window sizes and display scales (100-200 %), checks the layout and the
-  console, and saves a screenshot per case. Exit code 1 if anything is off.
-- **In the real app, without rebuilding**:
-  `somike.exe --ui-dir <repo>\src\app\ui` loads the files from disk (reload
-  with F5; DevTools enabled).
-
-Automated UI tests drive the real window through the WebView2 DevTools port:
-
-```powershell
-somike.exe --remote-debugging-port 9222 --source spotify.exe
-node tools/ui-dev/drive.mjs 9222 click "#live-btn"
-node tools/ui-dev/drive.mjs 9222 wait "state.live.phase === 'live'"
-node tools/ui-dev/drive.mjs 9222 screenshot live.png
-somike-selftest --listen 5    # what a voice app hears from the microphone
-somike-selftest --listen 5 --mode raw   # ...an app recording in raw mode (Discord)
-somike-selftest --tone 30     # a stand-in "app" playing a 1 kHz tone
-```
-
-`tools/ui-dev/make-icon.ps1` regenerates `src/app/somike.ico`.
-
-## Website
-
-The website (<https://eric-mr.github.io/somike/>) lives in `website/` and is
-published by [`website.yml`](../.github/workflows/website.yml) on GitHub
-Pages. Its home page runs the real UI from `src/app/ui`, so UI changes show
-up there too. Preview it with `node website/build.mjs --serve`; details in
-[website/README.md](../website/README.md).
+The files are not code-signed.

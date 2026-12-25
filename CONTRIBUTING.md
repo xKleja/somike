@@ -1,73 +1,45 @@
 # Contributing
 
-Thanks for helping! Reports from real setups (which microphones, apps and
-Windows builds work) are the most valuable contribution:
+Reports from real setups help most: which microphones, apps and Windows builds work, and which don't.
 
-- **Something broken?** Open a [bug report](https://github.com/Eric-MR/somike/issues/new?template=bug_report.yml)
-  with the output of `somike-apoctl status`.
-- **Works (or not) with your microphone or app?** A
-  [compatibility report](https://github.com/Eric-MR/somike/issues/new?template=compatibility.yml)
-  takes a minute and helps everyone.
-- **Security problem?** Report it privately, see [SECURITY.md](SECURITY.md).
+- Something is broken: open a [bug report](https://github.com/xKleja/somike/issues/new?template=bug_report.yml) with
+  the output of `somike-apoctl status`.
+- It works, or doesn't, with your microphone or app: a
+  [compatibility report](https://github.com/xKleja/somike/issues/new?template=compatibility.yml) takes a minute.
+- A security problem: see [SECURITY.md](SECURITY.md).
 
-Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
+Everyone follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Build and test
 
 ```powershell
-./scripts/build.ps1                 # debug build + unit tests
-./scripts/build.ps1 -Preset ci      # what CI runs: Release, warnings as errors
-node tools/ui-dev/matrix.mjs        # UI test matrix (with tools/ui-dev/serve.mjs running)
-node website/build.mjs --serve      # the website, see website/README.md
+./scripts/build.ps1                             # engine, debug, with unit tests
+./scripts/build.ps1 -Preset ci                  # engine as in CI: release, warnings are errors
+./scripts/build-ui.ps1 -Screenshots build/shots # app, and a picture of every page with demo data
+./scripts/publish.ps1 -Installer                # everything, up to the setup program
 ```
 
-See [docs/building.md](docs/building.md) for prerequisites and for debugging
-the APO inside `audiodg.exe`.
+See [docs/building.md](docs/building.md) for what you need and for debugging.
 
-## Ground rules
+## Rules
 
-1. **Keep the layers clean.** Dependencies point one way:
-   `protocol` <- `dsp` <- `common` <- `installer` <- `core` <- `app`/`apoctl`.
-   `src/apo` depends only on `protocol`, `dsp` and `common`.
-   Put new logic in the lowest layer that can hold it, and write it so it can
-   be unit-tested (pure functions, injected clocks).
-2. **The APO is sacred.** Code reachable from `APOProcess` must not allocate,
-   lock, log, do I/O or throw. Everything the APO reads from shared memory is
-   untrusted. When in doubt, pass the microphone through untouched.
-   Repeated APO failures make Windows disable all effects on the device.
-3. **Protocol changes** to `src/protocol/include/somike/protocol/shared_ring.h`
-   that alter the layout or semantics must bump `kVersion` (which also renames
-   the ring file) and update [docs/ipc-protocol.md](docs/ipc-protocol.md).
-4. **Never touch the system silently.** Anything that changes the registry or
-   system files goes through `somike-apoctl`, backs up what it changes, and
-   supports `--dry-run`.
-5. Warnings are errors in CI (`/W4 /permissive-`). Format with the repository
-   `.clang-format`.
+1. **Layers.** Dependencies point one way: `protocol` <- `dsp` <- `common` <- `installer` <- `core` <- `app` <-
+   `engine`. The audio effect (`src/apo`) uses only `protocol`, `dsp` and `common`. The app (`src/ui`, C#) talks to the
+   engine only through [docs/engine-contract.md](docs/engine-contract.md). Put logic where it can be unit-tested.
+2. **The audio effect must never fail.** Code reachable from `APOProcess` doesn't allocate, lock, log, do I/O or
+   throw, and treats shared memory as untrusted. When in doubt it passes the microphone through. After repeated
+   failures Windows turns off all effects of the device.
+3. **The shared file has a version.** Changes to the layout or meaning of
+   `src/protocol/include/somike/protocol/shared_ring.h` raise `kVersion` and update
+   [docs/ipc-protocol.md](docs/ipc-protocol.md).
+4. **No silent system changes.** Changes to the registry or system files go through `somike-apoctl`, which backs up
+   what it changes and has `--dry-run`. The app says what will happen first.
+5. **Native interface.** Stock WinUI 3 controls and theme resources, short plain texts, usable with the keyboard and
+   a screen reader.
 
 ## Commits and pull requests
 
-- `main` is always releasable. Work on a branch (`feat/...`, `fix/...`,
-  `docs/...`) and open a pull request against `main`; CI (Debug and
-  Release with warnings as errors, plus unit tests) must pass.
-- Use [Conventional Commits](https://www.conventionalcommits.org/)
-  (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `build:`, `ci:`).
-- One logical change per pull request, with tests for new logic.
-- Record significant design decisions as a new ADR in `docs/adr/`.
-- Update `CHANGELOG.md` under *Unreleased*.
-
-## Labels
-
-| Label | Meaning |
-|-------|---------|
-| `bug`, `enhancement`, `documentation`, `compatibility` | Kind of issue |
-| `area: apo`, `area: app`, `area: routing`, `area: installer`, `area: build` | Part of the code |
-| `needs-triage`, `needs-info`, `confirmed` | Triage state |
-| `good first issue`, `help wanted` | Good places to start |
-
-## Releases
-
-Versions follow [Semantic Versioning](https://semver.org/). Versions without
-a suffix (`1.0.0`) are regular GitHub releases; `-beta.N` and `-rc.N`
-versions are published as pre-releases for testing. Pushing a tag
-`v<version>` builds and publishes the release automatically, see
-[docs/building.md](docs/building.md#releases).
+- Branch from `main` and open a pull request against it; CI must pass.
+- Use [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`, `build:`, `ci:`).
+- One change per pull request, with tests for new logic.
+- Add what users notice to `CHANGELOG.md` under *Unreleased*, and important design decisions to `docs/adr/`.
