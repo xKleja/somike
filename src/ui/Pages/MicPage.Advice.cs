@@ -34,7 +34,7 @@ public sealed class MicAdvice
         var text = !meter.Live ? "Opening your microphone"
             : !meter.GateOpen && meter.Level > Speech ? "The noise gate is cutting you off"
             : loudest > GoodTo + 3 ? "Too loud. Turn the volume down a little"
-            : loudest >= GoodFrom ? "Sounds good. Others hear you well"
+            : loudest >= GoodFrom ? "Your level is good"
             : loudest > -32 ? "A bit quiet. Turn the volume up a little"
             : loudest > Speech ? "Very quiet. Turn the volume up"
             : "Say something at your normal volume";

@@ -83,7 +83,9 @@ public sealed partial class SetupView : UserControl, INotifyPropertyChanged
         last = result.Action == "install" && result.Outcome != "ok" ? result : null;
         checkedFor = "";
         Refresh();
-        if (Result.IsOpen) Result.StartBringIntoView();
+        if (!Result.IsOpen) return;
+        Result.UpdateLayout();  // it has no size to scroll to before
+        Result.StartBringIntoView(new() { AnimationDesired = false });
     }
 
     private void OnStart(object sender, RoutedEventArgs e) => Engine.Send("setup");

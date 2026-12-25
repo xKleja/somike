@@ -20,7 +20,7 @@ public sealed partial class LevelSlider : Slider
     public LevelSlider()
     {
         var queue = DispatcherQueue.GetForCurrentThread();
-        send = Timer(queue, 40, () => { if (unsent) Flush(); });
+        send = Timer(queue, 40, () => { if (unsent && (SendWhileDragging || !held)) Flush(); });
         settle = Timer(queue, 400, ApplyEngineValue);
         ValueChanged += OnValueChanged;
         // The slider marks pointer events as handled.
@@ -38,6 +38,9 @@ public sealed partial class LevelSlider : Slider
     public double SnapRange { get; set; }
     /// <summary>The value that changes nothing: 100 % or 0 dB.</summary>
     public double Neutral { get; set; }
+
+    /// <summary>False: a drag is sent once, when it ends.</summary>
+    public bool SendWhileDragging { get; set; } = true;
 
     public double EngineValue
     {
@@ -58,7 +61,7 @@ public sealed partial class LevelSlider : Slider
         if (held && Value != Neutral && Math.Abs(Value - Neutral) <= SnapRange) { Value = Neutral; return; }
         unsent = true;
         settle.Start();
-        if (!send.IsRunning) Flush();
+        if (!send.IsRunning && (SendWhileDragging || !held)) Flush();
     }
 
     private void Flush()
@@ -72,6 +75,7 @@ public sealed partial class LevelSlider : Slider
     {
         if (!held) return;
         held = false;
+        if (unsent && !send.IsRunning) Flush();
         settle.Start();
     }
 
