@@ -67,7 +67,8 @@ three things:
   [MusicBrainz](https://musicbrainz.org) and the [Cover Art Archive](https://coverartarchive.org), and sends them the
   title, artist and album. You can turn this off in Settings.
 - When you search for, preview or add an online sound, it contacts [Openverse](https://openverse.org),
-  [Myinstants](https://www.myinstants.com) and the sites that host the sounds.
+  [Myinstants](https://www.myinstants.com) and the sites that host the sounds. Myinstants currently turns down
+  searches from apps, so Somike also offers to open the search there in your browser.
 
 These sites see your IP address, as with any visit. Your settings, sounds, logs and found covers are in
 `%LOCALAPPDATA%\Somike` and stay on your PC.

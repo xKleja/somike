@@ -32,7 +32,8 @@ new: a native Windows 11 app that lives next to the clock.
 ### Changed
 - The interface uses Windows controls instead of a web page. It follows the light, dark and contrast themes, and
   WebView2 is no longer needed.
-- The soundboard is on its own page and stays out of the way otherwise.
+- The soundboard is on its own page and stays out of the way otherwise. One search box finds your own sounds and, below
+  them, sounds online. Myinstants currently turns down searches from apps; a link opens the search in your browser.
 - Setup no longer connects your microphone unless you ask it to. It restarts Windows Audio only when Windows is using
   the part that gets updated, and says so before.
 - Setup asks a running Somike to exit and never ends a program itself.
