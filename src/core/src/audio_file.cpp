@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <cstring>
 #include <memory>
+#include <new>
 #include <vector>
 
 #include "somike/dsp/canonical_convert.h"
@@ -19,6 +20,11 @@ namespace somike::core {
 using Microsoft::WRL::ComPtr;
 
 namespace {
+
+// A file may claim 32 channels at 384 kHz: 512 MB of samples is plenty for
+// five minutes of anything real.
+constexpr std::size_t kMaxSamples = std::size_t{128} << 20;
+constexpr std::size_t kMaxReservedSamples = std::size_t{32} << 20;  // before anything was decoded
 
 constexpr DWORD kAudioStream = static_cast<DWORD>(MF_SOURCE_READER_FIRST_AUDIO_STREAM);
 
@@ -132,6 +138,8 @@ double DurationSeconds(IMFSourceReader* reader) {
     return seconds;
 }
 
+HRESULT Decode(const std::wstring& path, double max_seconds, DecodedAudio& out);
+
 }  // namespace
 
 bool MediaFoundationAvailable() noexcept {
@@ -147,6 +155,17 @@ HRESULT DecodeAudioFile(const std::wstring& path, double max_seconds, DecodedAud
     if (!MediaFoundationAvailable()) {
         return kMediaFoundationMissing;  // a delay-loaded call would raise instead
     }
+    try {
+        return Decode(path, max_seconds, out);
+    } catch (const std::bad_alloc&) {
+        out = {};
+        return E_OUTOFMEMORY;
+    }
+}
+
+namespace {
+
+HRESULT Decode(const std::wstring& path, double max_seconds, DecodedAudio& out) {
     const MediaFoundation mf;
     if (FAILED(mf.result())) {
         return mf.result();
@@ -178,11 +197,13 @@ HRESULT DecodeAudioFile(const std::wstring& path, double max_seconds, DecodedAud
     }
 
     out.source_seconds = DurationSeconds(reader.Get());
-    const auto max_frames = static_cast<std::size_t>(max_seconds * format.sample_rate);
+    const auto max_frames = std::min(static_cast<std::size_t>(max_seconds * format.sample_rate),
+                                     kMaxSamples / format.channels);
     std::vector<float> samples;
     if (out.source_seconds > 0.0) {
         const double frames = std::min(out.source_seconds, max_seconds) * format.sample_rate;
-        samples.reserve(static_cast<std::size_t>(frames + format.sample_rate) * format.channels);
+        samples.reserve(std::min(static_cast<std::size_t>(frames + format.sample_rate) * format.channels,
+                                 kMaxReservedSamples));
     }
 
     for (;;) {
@@ -234,5 +255,7 @@ HRESULT DecodeAudioFile(const std::wstring& path, double max_seconds, DecodedAud
     out.clip = std::move(clip);
     return S_OK;
 }
+
+}  // namespace
 
 }  // namespace somike::core

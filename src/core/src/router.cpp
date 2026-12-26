@@ -3,6 +3,7 @@
 #include <avrt.h>
 
 #include <algorithm>
+#include <utility>
 
 #include "somike/common/hresult.h"
 #include "somike/common/log.h"
@@ -40,17 +41,22 @@ double NowMs() noexcept {
 
 }  // namespace
 
-Router::Router()
+Router::Router(std::uint64_t hang_timeout_ms)
     : schedule_(RingPumpConfig()),
+      controller_(hang_timeout_ms),
       pump_wake_(::CreateEventW(nullptr, FALSE, FALSE, nullptr)),
       pump_stop_(::CreateEventW(nullptr, TRUE, FALSE, nullptr)) {
     // The pump thread then never allocates.
     pump_mix_.reserve(RingPumpConfig().max_burst_frames * proto::kChannels);
+    KeepAlive();
 }
 
 Router::~Router() {
     Stop();
     StopPump();
+    if (session_open_) {
+        writer_.EndSession(::GetTickCount64());  // a sound was still playing
+    }
 }
 
 HRESULT Router::EnsureRing() {
@@ -75,13 +81,16 @@ HRESULT Router::EnsureRing() {
 
 HRESULT Router::Start(const RouteConfig& config) {
     std::scoped_lock lock(control_mutex_);
+    KeepAlive();
 
     capture_.Stop();
     frames_written_ = 0;
 
     HRESULT hr = EnsureRing();
     if (FAILED(hr)) {
-        log::Error(L"Cannot open shared ring {}: {}", paths::RingFile(), win32::FormatHResult(hr));
+        if (std::exchange(logged_error_, hr) != hr) {
+            log::Error(L"Cannot open shared ring {}: {}", paths::RingFile(), win32::FormatHResult(hr));
+        }
         error_ = hr;
         state_ = RouterState::Failed;
         return hr;
@@ -92,6 +101,7 @@ HRESULT Router::Start(const RouteConfig& config) {
         app_gain_ = config.inject_gain;
         mute_microphone_ = config.mute_microphone;
         capture_running_ = true;
+        capture_alive_ = false;
         schedule_.OnCaptureStart(NowMs());
         UpdateRingGains();
         if (!session_open_) {
@@ -102,11 +112,13 @@ HRESULT Router::Start(const RouteConfig& config) {
 
     hr = capture_.Start(config.target, *this);
     if (FAILED(hr)) {
-        log::Error(L"Cannot start loopback capture of PID {}: {}", config.target.process_id,
-                   win32::FormatHResult(hr));
+        if (std::exchange(logged_error_, hr) != hr) {
+            log::Error(L"Cannot start loopback capture of PID {}: {}", config.target.process_id,
+                       win32::FormatHResult(hr));
+        }
         {
             std::scoped_lock write(write_mutex_);
-            capture_running_ = false;
+            capture_running_ = capture_alive_ = false;
             UpdateRingGains();
             EndSessionUnlessSounding(NowMs());
         }
@@ -116,6 +128,7 @@ HRESULT Router::Start(const RouteConfig& config) {
     }
 
     error_ = S_OK;
+    logged_error_ = S_OK;
     state_ = RouterState::Routing;
     log::Info(L"Routing started (PID {}, mode {})", config.target.process_id,
               config.target.mode == CaptureTarget::Mode::IncludeProcessTree ? L"include"
@@ -128,7 +141,7 @@ void Router::Stop() noexcept {
     capture_.Stop();
     {
         std::scoped_lock write(write_mutex_);
-        capture_running_ = false;
+        capture_running_ = capture_alive_ = false;
         if (writer_.valid()) {
             UpdateRingGains();
             EndSessionUnlessSounding(NowMs());
@@ -158,6 +171,7 @@ void Router::SetSoundSource(dsp::VoiceMixer* source) noexcept {
 
 HRESULT Router::KickSoundSource() {
     std::scoped_lock lock(control_mutex_);
+    KeepAlive();
     const HRESULT hr = EnsureRing();
     StartPump();
     {
@@ -174,7 +188,6 @@ RouterStatus Router::status() const noexcept {
     RouterStatus status;
     status.state = state_.load();
     status.error = error_.load();
-    status.frames_written = frames_written_.load();
     return status;
 }
 
@@ -192,8 +205,15 @@ std::optional<dsp::ConsumerSnapshot> Router::ConsumerStatus() {
 // ---------------------------------------------------------------------------
 void Router::UpdateRingGains() {
     // Inject gain 1: the app and the sounds are scaled before the ring.
-    const bool mute = capture_running_ && mute_microphone_;
+    const bool mute = capture_alive_ && mute_microphone_;
     writer_.SetGains(1.0f, mute ? 0.0f : 1.0f);
+}
+
+void Router::OnCaptureAlive() {
+    if (!capture_alive_) {
+        capture_alive_ = true;
+        UpdateRingGains();
+    }
 }
 
 void Router::EndSessionUnlessSounding(double now_ms) {
@@ -203,8 +223,24 @@ void Router::EndSessionUnlessSounding(double now_ms) {
     }
 }
 
+bool Router::CheckController() {
+    const std::uint64_t now = ::GetTickCount64();
+    const bool alive = controller_.Alive(now);
+    if (alive == suspended_) {
+        suspended_ = !alive;
+        if (session_open_ && writer_.valid()) {
+            if (suspended_) {
+                writer_.EndSession(now);
+            } else {
+                writer_.BeginSession(now);
+            }
+        }
+    }
+    return alive;
+}
+
 void Router::WriteBlock(const float* frames, std::size_t count) {
-    if (writer_.valid()) {
+    if (writer_.valid() && CheckController()) {
         writer_.Write(frames, count, ::GetTickCount64());
     }
 }
@@ -325,6 +361,7 @@ void Router::OnAudio(const float* frames, std::size_t frame_count) noexcept {
     }
 
     std::scoped_lock write(write_mutex_);
+    OnCaptureAlive();
     try {
         capture_mix_.resize(samples);
     } catch (const std::bad_alloc&) {
@@ -343,14 +380,17 @@ void Router::OnAudio(const float* frames, std::size_t frame_count) noexcept {
 
 void Router::OnTick() noexcept {
     std::scoped_lock write(write_mutex_);
-    writer_.Heartbeat(::GetTickCount64());
+    OnCaptureAlive();
+    if (CheckController()) {
+        writer_.Heartbeat(::GetTickCount64());
+    }
 }
 
 void Router::OnCaptureError(HRESULT hr) noexcept {
     // Runs on the capture thread, which exits right after this call.
     {
         std::scoped_lock write(write_mutex_);
-        capture_running_ = false;
+        capture_running_ = capture_alive_ = false;
         if (writer_.valid()) {
             UpdateRingGains();
             EndSessionUnlessSounding(NowMs());

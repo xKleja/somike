@@ -171,6 +171,30 @@ TEST_F(RingTest, ProducerHeartbeatTimeoutDeactivates) {
     EXPECT_FALSE(reader.running());
 }
 
+// The ring file survives a reboot, GetTickCount64() starts again at zero: a
+// crash while "mute my voice" was on must not mute the microphone afterwards.
+TEST_F(RingTest, HeartbeatFromBeforeARebootIsStale) {
+    writer.SetGains(1.0f, 0.0f);
+    StartRunning();
+    now = 30'000;  // the PC restarted; the app never ended the session
+
+    const ReadResult result = Read(480);
+    EXPECT_FALSE(result.active);
+    EXPECT_EQ(result.mic_gain, 1.0f);
+}
+
+TEST_F(RingTest, HostileIndicesNeverLeaveTheRing) {
+    StartRunning();
+    proto::ProducerBlock& producer = proto::HeaderOf(region.data())->producer;
+    for (const std::uint64_t index : {~0ull, 1ull << 63, 1ull, 0ull, ~0ull - 1919}) {
+        producer.write_frame = index;
+        for (int i = 0; i < 4; ++i) {
+            EXPECT_LE(Read(480).frames, 480u);
+            producer.write_frame += 480;
+        }
+    }
+}
+
 TEST_F(RingTest, EndSessionDeactivates) {
     StartRunning();
     writer.EndSession(now);

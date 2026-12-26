@@ -10,6 +10,7 @@
 #include <windows.h>
 
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace somike::core {
@@ -33,6 +34,15 @@ struct ProcessEntry {
 [[nodiscard]] DWORD FindAppRootByExecutable(const std::vector<ProcessEntry>& processes,
                                             const std::wstring& executable);
 
+// Pure: the app a sound belongs to. Helper programs (Edge WebView2, Steam's web
+// helper, ...) play for the program that started them, so that one is returned.
+// pid 0: a helper without a known owner, which means nothing to a user.
+struct HostApp {
+    DWORD pid = 0;            // root of the app, see FindAppRoot
+    std::wstring executable;  // empty if `pid` is not in `processes`
+};
+[[nodiscard]] HostApp FindHostApp(const std::vector<ProcessEntry>& processes, DWORD pid);
+
 // Full image path of a running process, or empty.
 [[nodiscard]] std::wstring ProcessImagePath(DWORD pid);
 
@@ -40,6 +50,10 @@ struct ProcessEntry {
 // ("Spotify", "Google Chrome"); falls back to the file name without ".exe".
 [[nodiscard]] std::wstring FriendlyAppName(const std::wstring& image_path,
                                            const std::wstring& executable);
+
+// Pure: apps whose sound is mainly other people talking (Discord, Teams, ...).
+// Playing those into the microphone makes people hear themselves.
+[[nodiscard]] bool IsVoiceChatApp(std::wstring_view executable) noexcept;
 
 // Pure: "Spotify.exe" -> "Spotify".
 [[nodiscard]] std::wstring StripExeExtension(const std::wstring& executable);

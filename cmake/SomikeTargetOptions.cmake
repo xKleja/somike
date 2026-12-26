@@ -30,7 +30,10 @@ function(somike_configure_target target)
         if(type MATCHES "EXECUTABLE|SHARED_LIBRARY|MODULE_LIBRARY")
             # CFG + CET shadow-stack compatibility: required for loading into
             # processes that enforce them (audiodg.exe may).
+            # DEPENDENTLOADFLAG: imported DLLs come from System32 only, never
+            # from the folder of the program or the current directory.
             target_link_options(${target} PRIVATE
+                /DEPENDENTLOADFLAG:0x800
                 /guard:cf
                 /CETCOMPAT
                 /DYNAMICBASE

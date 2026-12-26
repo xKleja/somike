@@ -11,7 +11,7 @@
 namespace somike::app {
 
 // Runs blocking work (decoding audio, HTTP) on background threads and hands
-// the results back to the owner's thread (the UI thread).
+// the results back to the owner's thread (the engine thread).
 //
 // A work item returns a completion; completions queue up until the owner
 // calls RunCompletions(). The notify callback (from a worker thread) tells the

@@ -6,15 +6,15 @@ body:
     attributes:
       value: |
         Thanks for testing Somike! Please check the
-        [known limitations](https://github.com/Eric-MR/somike#limitations) first.
-        Security problems belong in a [private report](https://github.com/Eric-MR/somike/security/advisories/new), not here.
+        [known limitations](https://github.com/xKleja/somike#limitations) first.
+        Security problems belong in a [private report](https://github.com/xKleja/somike/security/advisories/new), not here.
 
   - type: input
     id: version
     attributes:
       label: Somike version
       description: The release you downloaded, or the first line printed by `somike-apoctl`.
-      placeholder: 1.0.0
+      placeholder: 2.0.0
     validations:
       required: true
 

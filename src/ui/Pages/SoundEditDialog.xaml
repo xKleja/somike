@@ -1,0 +1,29 @@
+<ContentDialog x:Class="Somike.Pages.SoundEditDialog" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+               xmlns:controls="using:Somike.Controls" Title="Edit sound" PrimaryButtonText="Save" CloseButtonText="Cancel" DefaultButton="Primary" Closing="OnClosing">
+  <ScrollViewer>
+    <StackPanel Spacing="16" MinWidth="280">
+      <TextBox x:Name="NameBox" Header="Name" TextChanged="OnNameChanged"/>
+      <StackPanel>
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Text="Volume"/>
+          <TextBlock x:Name="VolumeText" Grid.Column="1" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+        </Grid>
+        <Slider x:Name="VolumeSlider" Maximum="200" StepFrequency="5" SmallChange="5" LargeChange="20" ValueChanged="OnVolumeChanged" AutomationProperties.Name="Volume"/>
+        <Button Margin="0,4,0,0" Click="OnTest">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <FontIcon Glyph="&#xE7F6;" FontSize="16"/>
+            <TextBlock Text="Play only for me"/>
+          </StackPanel>
+        </Button>
+      </StackPanel>
+      <StackPanel Spacing="8">
+        <TextBlock Text="Hotkey"/>
+        <controls:HotkeyRecorder x:Name="Recorder" HorizontalContentAlignment="Left"/>
+      </StackPanel>
+      <StackPanel x:Name="Credit" Visibility="Collapsed">
+        <TextBlock x:Name="CreditText" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+        <HyperlinkButton x:Name="CreditLink" Padding="0,4" Click="OnCreditLink"/>
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</ContentDialog>

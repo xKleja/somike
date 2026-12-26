@@ -3,6 +3,8 @@
 #include <gtest/gtest.h>
 
 #include <cmath>
+#include <iterator>
+#include <limits>
 #include <vector>
 
 #include "somike/dsp/capture_effect.h"
@@ -105,6 +107,54 @@ TEST_F(CaptureEffectTest, AppAudioIsMixedInAfterTheVoiceChain) {
     }
     // 0.2 * 0.5 (voice chain) + 0.3 (app audio, untouched by the chain).
     EXPECT_NEAR(buffer.back(), 0.4f, 1e-3f);
+}
+
+// "Mute my voice" ends with the app: here it crashes or hangs, so nothing
+// ends the session, and the microphone is back within half a second.
+TEST_F(CaptureEffectTest, TheMicrophoneComesBackWhenTheAppDiesWhileMuted) {
+    effect.Attach(region.span(), true);
+    writer.SetGains(1.0f, 0.0f);
+    writer.BeginSession(now);
+    const std::vector<float> app(kFrames * 2, 0.3f);
+    std::vector<float> buffer;
+    for (int i = 0; i < 40; ++i) {
+        writer.Write(app.data(), kFrames, now + 10);
+        buffer = Block(0.2f);
+        Process(buffer);
+    }
+    ASSERT_NEAR(buffer.back(), 0.3f, 1e-3f) << "only the app is heard";
+
+    int blocks = 0;
+    do {
+        buffer = Block(0.2f);
+        Process(buffer);
+        ++blocks;
+    } while (buffer != Block(0.2f) && blocks < 1000);
+    EXPECT_LE(blocks, 51);  // 500 ms and one block
+}
+
+TEST_F(CaptureEffectTest, GarbageSamplesStayInRangeAndDoNotStick) {
+    effect.Attach(region.span(), true);
+    writer.SetGains(1.0f, 1.0f);
+    writer.BeginSession(now);
+    std::vector<float> app(kFrames * 2);
+    const float garbage[] = {std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity(),
+                             -std::numeric_limits<float>::infinity(), 1e38f};
+    for (std::size_t i = 0; i < app.size(); ++i) {
+        app[i] = garbage[i % std::size(garbage)];
+    }
+    for (int i = 0; i < 40; ++i) {
+        writer.Write(app.data(), kFrames, now + 10);
+        auto buffer = Block(0.2f);
+        Process(buffer);
+        for (const float sample : buffer) {
+            ASSERT_TRUE(sample >= -1.0f && sample <= 1.0f);
+        }
+    }
+    writer.EndSession(now);
+    auto buffer = Block(0.2f);
+    Process(buffer);
+    EXPECT_EQ(buffer, Block(0.2f));
 }
 
 TEST_F(CaptureEffectTest, MeterIsPublishedOnlyWhileRequested) {

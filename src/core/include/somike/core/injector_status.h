@@ -14,10 +14,9 @@ struct InjectorStatus {
     bool endpoint_valid = false;
     installer::InstallState install_state = installer::InstallState::NotInstalled;
     bool effects_disabled = false;  // "Audio enhancements" switched off for this mic
+    std::wstring effect_pack;       // Windows effect pack selected for this mic; empty: none
     bool ring_available = false;    // shared ring exists (injector installed at least once)
     bool apo_alive = false;         // an APO instance reported in recently
-    std::uint64_t heartbeat_age_ms = 0;
-    dsp::ConsumerSnapshot consumer{};
 };
 
 // A consumer heartbeat younger than this means "the APO is loaded and
@@ -26,5 +25,10 @@ inline constexpr std::uint64_t kApoAliveThresholdMs = 2500;
 
 [[nodiscard]] InjectorStatus QueryInjectorStatus(
     const std::wstring& endpoint_id, const std::optional<dsp::ConsumerSnapshot>& consumer);
+
+// Somike is installed, but running setup again would improve it: the audio
+// effect is older than the one next to this module, or the shared ring still
+// has the open permissions of Somike 1.x.
+[[nodiscard]] bool InstallationOutdated();
 
 }  // namespace somike::core

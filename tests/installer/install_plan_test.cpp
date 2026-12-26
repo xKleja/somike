@@ -202,6 +202,53 @@ TEST(InstallPlan, ReEnablesDisabledAudioEnhancements) {
     EXPECT_TRUE(plan.enable_effects);
 }
 
+const std::wstring kVoiceClarity = L"SWD\\DRIVERENUM\\{96bedf2c-18cb-4a15-b821-5e95ed0fea61}#VocaEffectPack&1&38cf50d&0";
+
+TEST(EffectPack, HasAFriendlyName) {
+    FxSnapshot s = Endpoint();
+    EXPECT_EQ(EffectPackName(s), L"");  // "Device Default Effects"
+    SetString(s, fx::kEffectPack, L"");
+    EXPECT_EQ(EffectPackName(s), L"");
+    SetString(s, fx::kEffectPack, kVoiceClarity);
+    EXPECT_EQ(EffectPackName(s), L"Voice Clarity");
+    SetString(s, fx::kEffectPack, L"SWD\\DRIVERENUM\\{0}#AcmeEffectPack&2&1");
+    EXPECT_EQ(EffectPackName(s), L"Acme");
+    SetString(s, fx::kEffectPack, L"SWD\\DRIVERENUM\\{0}#&2");
+    EXPECT_EQ(EffectPackName(s), L"Windows effects");
+}
+
+TEST(InstallPlan, SwitchesAWindowsEffectPackOff) {
+    FxSnapshot s = Endpoint();
+    SetString(s, fx::kEffectPack, kVoiceClarity);
+    s.disable_sysfx = reg::MakeDword(1);
+    const InstallPlan plan = PlanInstall(s, Strategy::Auto);
+    ASSERT_EQ(plan.status, PlanStatus::Ready);
+    EXPECT_TRUE(plan.enable_effects);
+    FxSnapshot after = s;
+    ApplyToSnapshot(after, plan.fx_edits);
+    EXPECT_FALSE(after.Has(fx::kEffectPack));
+    EXPECT_EQ(QueryInstallState(after), InstallState::InstalledEndpointEffect);
+}
+
+TEST(InstallPlan, RepairSwitchesAReturnedEffectPackOffAgain) {
+    FxSnapshot s = Endpoint();
+    SetString(s, fx::kEndpointEffect, kSomike);
+    SetString(s, fx::kEffectPack, kVoiceClarity);
+    const InstallPlan plan = PlanInstall(s, Strategy::Auto);
+    EXPECT_EQ(plan.status, PlanStatus::AlreadyInstalled);
+    ASSERT_EQ(plan.fx_edits.size(), 1u);
+    EXPECT_EQ(plan.fx_edits[0].name, fx::kEffectPack);
+}
+
+TEST(InstallPlan, ARefusedPlanLeavesTheEffectPackAlone) {
+    FxSnapshot s = Endpoint();
+    SetString(s, fx::kEndpointEffect, kOem);
+    SetString(s, fx::kEffectPack, kVoiceClarity);
+    const InstallPlan plan = PlanInstall(s, Strategy::Auto);
+    EXPECT_EQ(plan.status, PlanStatus::Refused);
+    EXPECT_TRUE(plan.fx_edits.empty());
+}
+
 TEST(InstallPlan, RemovalTouchesOnlySomike) {
     FxSnapshot s = Endpoint();
     SetString(s, fx::kStreamEffect, kSomike);
@@ -236,6 +283,7 @@ TEST(InstallPlan, RemovalOfAForeignConfigurationIsANoOp) {
 TEST(InstallPlan, ExpectedValuesMatchTheRegistryWriterEncoding) {
     EXPECT_EQ(ExpectedValue(RegistryEdit::SetString(L"n", kSomike)), reg::MakeString(kSomike));
     EXPECT_EQ(ExpectedValue(RegistryEdit::SetMultiString(L"n", {kOem})), reg::MakeMultiString({kOem}));
+    EXPECT_EQ(ExpectedValue(RegistryEdit::SetDword(L"n", 0)), reg::MakeDword(0));
     EXPECT_FALSE(ExpectedValue(RegistryEdit::Delete(L"n")).has_value());
 }
 

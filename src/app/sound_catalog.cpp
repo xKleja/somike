@@ -2,10 +2,8 @@
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 
-#include <nlohmann/json.hpp>
-
+#include "json_util.h"
 #include "soundboard_library.h"
 
 namespace somike::app {
@@ -64,18 +62,9 @@ bool HostIn(const std::string& host, const std::array<std::string_view, N>& doma
     });
 }
 
-std::string GetString(const json& object, const char* key) {
-    const auto it = object.find(key);
-    return it != object.end() && it->is_string() ? it->get<std::string>() : std::string{};
-}
-
-std::uint64_t GetNumber(const json& object, const char* key) {
-    const auto it = object.find(key);
-    if (it == object.end() || !it->is_number()) {
-        return 0;
-    }
-    const double value = it->get<double>();
-    return std::isfinite(value) && value > 0.0 && value < 1e15 ? static_cast<std::uint64_t>(value) : 0;
+std::uint64_t GetCount(const json& object, const char* key) {
+    const double value = GetNumber(object, key).value_or(0.0);
+    return value > 0.0 && value < 1e15 ? static_cast<std::uint64_t>(value) : 0;
 }
 
 template <std::size_t N>
@@ -117,6 +106,11 @@ std::string MyInstantsSearchUrl(std::string_view query, std::uint32_t page) {
            UrlEncode(CleanText(query, kMaxQueryChars)) + "&page=" + std::to_string(page);
 }
 
+bool IsAllowedSearchUrl(std::string_view url) {
+    const std::string host = HttpsHost(url);
+    return host == "api.openverse.org" || host == "www.myinstants.com";
+}
+
 bool IsAllowedDownloadUrl(std::string_view url) { return HostIn(HttpsHost(url), kDownloadDomains); }
 
 bool IsAllowedLinkUrl(std::string_view url) { return HostIn(HttpsHost(url), kLinkDomains); }
@@ -153,9 +147,9 @@ std::optional<CatalogPage> ParseOpenverseResults(std::string_view text) {
     }
 
     CatalogPage page;
-    page.result_count = static_cast<std::uint32_t>(std::min<std::uint64_t>(GetNumber(root, "result_count"), 1u << 30));
-    page.page_count = static_cast<std::uint32_t>(std::min<std::uint64_t>(GetNumber(root, "page_count"), kCatalogMaxPage));
-    page.page = static_cast<std::uint32_t>(std::clamp<std::uint64_t>(GetNumber(root, "page"), 1, kCatalogMaxPage));
+    page.result_count = static_cast<std::uint32_t>(std::min<std::uint64_t>(GetCount(root, "result_count"), 1u << 30));
+    page.page_count = static_cast<std::uint32_t>(std::min<std::uint64_t>(GetCount(root, "page_count"), kCatalogMaxPage));
+    page.page = static_cast<std::uint32_t>(std::clamp<std::uint64_t>(GetCount(root, "page"), 1, kCatalogMaxPage));
 
     for (const json& r : *results) {
         if (!r.is_object() || page.items.size() >= kCatalogPageSize * 2) {
@@ -183,8 +177,8 @@ std::optional<CatalogPage> ParseOpenverseResults(std::string_view text) {
         if (!IsAllowedLinkUrl(item.landing_url)) {
             item.landing_url.clear();
         }
-        item.duration_ms = static_cast<std::uint32_t>(std::min<std::uint64_t>(GetNumber(r, "duration"), 3600u * 1000u));
-        item.filesize = GetNumber(r, "filesize");
+        item.duration_ms = static_cast<std::uint32_t>(std::min<std::uint64_t>(GetCount(r, "duration"), 3600u * 1000u));
+        item.filesize = GetCount(r, "filesize");
         page.items.push_back(std::move(item));
     }
     return page;
@@ -203,7 +197,7 @@ std::optional<CatalogPage> ParseMyInstantsResults(std::string_view text, std::ui
     CatalogPage page;
     page.page = std::clamp<std::uint32_t>(page_number, 1, kCatalogMaxPage);
     page.page_count = std::min(GetString(root, "next").empty() ? page.page : page.page + 1, kCatalogMaxPage);
-    page.result_count = static_cast<std::uint32_t>(std::min<std::uint64_t>(GetNumber(root, "count"), 1u << 30));
+    page.result_count = static_cast<std::uint32_t>(std::min<std::uint64_t>(GetCount(root, "count"), 1u << 30));
 
     for (const json& r : *results) {
         if (!r.is_object() || page.items.size() >= kCatalogPageSize * 2) {
@@ -238,6 +232,39 @@ std::vector<CatalogItem> MergeResults(std::vector<CatalogItem> a, std::vector<Ca
         if (i < b.size()) merged.push_back(std::move(b[i]));
     }
     return merged;
+}
+
+std::optional<std::string> ResolveRedirect(std::string_view url, std::string_view location, UrlFilter allowed) {
+    const std::string host = HttpsHost(url);
+    if (host.empty() || location.empty()) {
+        return std::nullopt;
+    }
+    std::string next(location);
+    if (location.starts_with("//")) {
+        next.insert(0, "https:");
+    } else if (location.front() == '/') {
+        next.insert(0, "https://" + host);
+    }
+    return allowed(next) ? std::optional<std::string>(std::move(next)) : std::nullopt;
+}
+
+bool LooksLikeAudio(std::string_view bytes, std::string_view filetype) {
+    if (bytes.size() < 12) {
+        return false;
+    }
+    if (filetype == "wav") {
+        return bytes.starts_with("RIFF") && bytes.substr(8, 4) == "WAVE";
+    }
+    if (filetype == "flac") {
+        return bytes.starts_with("fLaC");
+    }
+    if (filetype == "mp3") {
+        const auto first = static_cast<unsigned char>(bytes[0]);
+        const auto second = static_cast<unsigned char>(bytes[1]);
+        const bool frame_sync = first == 0xFF && (second & 0xE0) == 0xE0 && (second & 0x06) != 0;
+        return bytes.starts_with("ID3") || frame_sync;
+    }
+    return false;
 }
 
 }  // namespace somike::app

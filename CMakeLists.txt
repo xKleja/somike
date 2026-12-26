@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 
 project(Somike
-    VERSION 1.0.0
+    VERSION 2.0.0
     DESCRIPTION "Route application audio into a physical microphone on Windows"
     LANGUAGES C CXX RC  # C: RNNoise (cmake/Rnnoise.cmake)
 )
@@ -28,15 +28,15 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-# Static CRT everywhere: the APO is loaded into audiodg.exe and the app ships
-# as a standalone .exe, so neither may depend on the VC++ redistributable.
+# Static CRT everywhere: the APO is loaded into audiodg.exe and the engine into
+# the .NET app, so neither may depend on the VC++ redistributable.
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 # PDBs for every configuration: crashes inside audiodg.exe are only
 # debuggable with symbols.
 set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT ProgramDatabase)
 
-# All binaries side by side: somike.exe finds somike-apoctl.exe and
-# somike_apo.dll next to itself.
+# All binaries side by side: the engine finds somike-apoctl.exe next to itself,
+# and that one somike_apo.dll.
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
@@ -57,7 +57,8 @@ add_subdirectory(src/core)       # capture, routing, settings (no UI)
 # Binaries
 add_subdirectory(src/apo)        # somike_apo.dll (runs inside audiodg.exe)
 add_subdirectory(src/apoctl)     # somike-apoctl.exe (install / uninstall / status)
-add_subdirectory(src/app)        # somike.exe (desktop UI)
+add_subdirectory(src/app)        # application logic (static library)
+add_subdirectory(src/engine)     # somike_engine.dll (loaded by the WinUI app, src/ui)
 add_subdirectory(tools/selftest) # somike-selftest.exe (hardware end-to-end check)
 
 if(SOMIKE_BUILD_TESTS)
@@ -65,8 +66,8 @@ if(SOMIKE_BUILD_TESTS)
     add_subdirectory(tests)
 endif()
 
-# `cmake --install` produces the folder the setup program (packaging/somike.iss) installs:
-# somike.exe, somike-apoctl.exe and somike_apo.dll must stay side by side.
-install(TARGETS somike somike_apoctl somike_selftest RUNTIME DESTINATION .)
-install(TARGETS somike_apo LIBRARY DESTINATION .)
+# The native part of what the setup program (packaging/somike.iss) installs.
+# The files must stay side by side, next to the app.
+install(TARGETS somike_apoctl somike_selftest RUNTIME DESTINATION .)
+install(TARGETS somike_engine somike_apo LIBRARY DESTINATION .)
 install(FILES README.md LICENSE THIRD-PARTY-NOTICES.md CHANGELOG.md DESTINATION .)

@@ -103,9 +103,10 @@ HRESULT Key::CreateForRestore(HKEY root, const std::wstring& path, Key& out) noe
     const HRESULT hr = FromStatus(::RegCreateKeyExW(root, path.c_str(), 0, nullptr,
                                                     REG_OPTION_BACKUP_RESTORE, 0, nullptr, &key,
                                                     nullptr));
-    if (SUCCEEDED(hr)) {
-        out = Key(key);
+    if (FAILED(hr)) {
+        return Create(root, path, KEY_WRITE | KEY_WOW64_64KEY, out);
     }
+    out = Key(key);
     return hr;
 }
 
@@ -232,6 +233,10 @@ HRESULT DeleteTree(HKEY root, const std::wstring& path) noexcept {
     // RegDeleteTree removes the contents; remove the (now empty) key itself.
     const LSTATUS self = ::RegDeleteKeyExW(root, path.c_str(), KEY_WOW64_64KEY, 0);
     return self == ERROR_FILE_NOT_FOUND ? S_OK : FromStatus(self);
+}
+
+HRESULT RenameKey(HKEY root, const std::wstring& path, const std::wstring& name) noexcept {
+    return FromStatus(::RegRenameKey(root, path.c_str(), name.c_str()));
 }
 
 HRESULT EnablePrivilege(const wchar_t* privilege) noexcept {

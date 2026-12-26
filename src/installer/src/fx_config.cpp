@@ -50,6 +50,24 @@ bool FxSnapshot::EffectsDisabled() const {
     return value != 0;
 }
 
+std::wstring EffectPackName(const FxSnapshot& snapshot) {
+    const std::wstring id = snapshot.String(fx::kEffectPack).value_or(L"");
+    if (id.empty()) {
+        return {};
+    }
+    // "...#VocaEffectPack&1&38cf50d&0" -> "VocaEffectPack"
+    std::wstring name = id.substr(id.find_last_of(L"#\\") + 1);
+    name.resize(std::min(name.find(L'&'), name.size()));
+    if (text::EqualsIgnoreCase(name, L"VocaEffectPack")) {
+        return L"Voice Clarity";
+    }
+    constexpr std::wstring_view kSuffix = L"EffectPack";
+    if (name.size() > kSuffix.size() && name.ends_with(kSuffix)) {
+        name.resize(name.size() - kSuffix.size());
+    }
+    return name.empty() ? std::wstring(L"Windows effects") : name;
+}
+
 FxSnapshot ReadFxSnapshot(const EndpointId& id) {
     FxSnapshot snapshot;
 

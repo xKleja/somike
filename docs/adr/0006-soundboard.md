@@ -84,3 +84,17 @@ result shows its source, and one failing source does not hide the other.
 - Hotkeys use `RegisterHotKey`; keys another program already owns fail to
   register and are shown as such. Bare keys are limited to F-keys, numpad,
   media and a few others, so typing is never swallowed.
+
+## Update (2026-12-25)
+
+- Myinstants' API now answers `401` ("Authentication credentials were not
+  provided") to requests without a token. Its results are missing until the
+  site opens the API again or Somike gets a token; the search says so and
+  still shows Openverse. Reading the web pages instead was not done, for the
+  reason above.
+- Somike plays what the user picks and no longer comments on licences; every
+  result still shows its source.
+- Every request and every redirect is checked against the host allow list.
+  Downloads need HTTPS with TLS 1.2 or newer, end after 25 MB or 60 seconds,
+  and must start like the announced file type before Windows decodes them.
+- The network is used only for a search, preview or download the user starts.

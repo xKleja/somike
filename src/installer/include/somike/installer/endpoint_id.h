@@ -20,7 +20,6 @@ struct EndpointId {
 // Registry paths, all relative to HKEY_LOCAL_MACHINE.
 [[nodiscard]] std::wstring EndpointKeyPath(const EndpointId& id);
 [[nodiscard]] std::wstring FxPropertiesKeyPath(const EndpointId& id);
-[[nodiscard]] std::wstring PropertiesKeyPath(const EndpointId& id);
 [[nodiscard]] std::wstring BackupKeyPath(const EndpointId& id);
 
 inline constexpr wchar_t kBackupRootKeyPath[] = L"SOFTWARE\\Somike\\Endpoints";

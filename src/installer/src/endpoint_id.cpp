@@ -47,10 +47,6 @@ std::wstring FxPropertiesKeyPath(const EndpointId& id) {
     return EndpointKeyPath(id) + L"\\FxProperties";
 }
 
-std::wstring PropertiesKeyPath(const EndpointId& id) {
-    return EndpointKeyPath(id) + L"\\Properties";
-}
-
 std::wstring BackupKeyPath(const EndpointId& id) {
     return std::wstring(kBackupRootKeyPath) + L"\\" + id.guid;
 }

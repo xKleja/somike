@@ -28,16 +28,18 @@ enum class Strategy {
 [[nodiscard]] std::optional<Strategy> ParseStrategy(std::wstring_view text) noexcept;
 
 struct RegistryEdit {
-    enum class Kind { SetString, SetMultiString, Delete };
+    enum class Kind { SetString, SetMultiString, SetDword, Delete };
 
     Kind kind = Kind::Delete;
     std::wstring name;
     std::wstring string_value;
     std::vector<std::wstring> multi_value;
+    DWORD dword_value = 0;
 
     [[nodiscard]] static RegistryEdit SetString(std::wstring name, std::wstring value);
     [[nodiscard]] static RegistryEdit SetMultiString(std::wstring name,
                                                      std::vector<std::wstring> value);
+    [[nodiscard]] static RegistryEdit SetDword(std::wstring name, DWORD value);
     [[nodiscard]] static RegistryEdit Delete(std::wstring name);
 };
 
@@ -50,7 +52,7 @@ void ApplyToSnapshot(FxSnapshot& snapshot, const std::vector<RegistryEdit>& edit
 enum class PlanStatus {
     Ready,             // fresh installation
     Upgrade,           // installed in the 0.1.0 stream-effect slot; the plan moves it
-    AlreadyInstalled,  // nothing to change in FxProperties (maybe re-enable effects)
+    AlreadyInstalled,  // Somike is in place; maybe effects or the effect pack need repair
     Refused,
 };
 

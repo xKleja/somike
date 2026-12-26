@@ -337,6 +337,9 @@ std::optional<double> RingToneDb() {
     return Analyze(left).tone_db;
 }
 
+// This thread is busy recording while the router runs.
+constexpr std::uint64_t kNoHangCheckMs = 10 * 60 * 1000;
+
 struct PhaseResult {
     Levels levels;
     std::uint64_t injected = 0;
@@ -374,7 +377,7 @@ PhaseResult RunPhase(const wchar_t* name, Router& router) {
 
 // --listen <seconds> [--mode <name>]: record the default microphone like a
 // voice app would and print its level every half second (for real-app
-// scenarios: route e.g. Spotify with somike.exe, then listen here).
+// scenarios: route e.g. Spotify with Somike, then listen here).
 int Listen(double seconds, const CaptureMode& mode) {
     std::wprintf(L"Listening to the default microphone (%ls mode)\n", mode.name);
     std::vector<float> samples;
@@ -405,7 +408,7 @@ int Listen(double seconds, const CaptureMode& mode) {
 }
 
 // --tone <seconds>: just play the 1 kHz test tone from this process (no
-// routing), e.g. as a stand-in app for somike.exe scenarios.
+// routing), e.g. as a stand-in app for Somike scenarios.
 int PlayTone(double seconds) {
     TonePlayer tone;
     if (const HRESULT hr = tone.Start(); FAILED(hr)) {
@@ -428,7 +431,7 @@ int ProbeModes() {
         std::wprintf(L"Could not play the test tone: 0x%08lX\n", static_cast<unsigned long>(hr));
         return 2;
     }
-    Router router;
+    Router router(kNoHangCheckMs);
     RouteConfig config;
     config.target = CaptureTarget::Application(::GetCurrentProcessId());
     config.inject_gain = 1.0f;
@@ -511,7 +514,7 @@ int wmain(int argc, wchar_t** argv) {
         }
     }
 
-    Router router;
+    Router router(kNoHangCheckMs);
     const PhaseResult a = RunPhase(L"A  router off", router);
 
     RouteConfig config;

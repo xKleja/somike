@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "somike/installer/endpoint_backup.h"
 #include "somike/installer/endpoint_id.h"
 #include "somike/installer/fx_config.h"
 #include "somike/installer/install_plan.h"
@@ -34,14 +35,18 @@ using Report = std::vector<std::wstring>;
 [[nodiscard]] std::optional<std::wstring> RegisteredApoPath();
 
 // --- Shared ring file --------------------------------------------------------
-// Creates %ProgramData%\Somike\ring-v1.bin with a DACL that lets interactive
-// users write and the audio service (LOCAL SERVICE / NT SERVICE\AudioSrv)
-// read/write, and initialises its header.
-[[nodiscard]] HRESULT CreateRingFile(Report& report);
+// Creates %ProgramData%\Somike\ring-v1.bin, or repairs its permissions, and
+// initialises its header. The account `user_sid` gets access in addition to
+// the accounts that already have it (see ring_access.h).
+[[nodiscard]] HRESULT CreateRingFile(const std::wstring& user_sid, Report& report);
 [[nodiscard]] HRESULT DeleteRingFile(Report& report);
 
 // --- Endpoint configuration --------------------------------------------------
-// Backs up every value the plan touches, then applies it.
+// These only write. Windows Audio has to be stopped meanwhile and the result
+// has to be tried: see audio_change.h.
+
+// Backs up every value the plan touches, then applies it. If it fails half-way,
+// RestoreCheckpoint() has to follow.
 [[nodiscard]] HRESULT ApplyInstallPlan(const EndpointId& id, const FxSnapshot& before,
                                        const InstallPlan& plan, Strategy strategy,
                                        Report& report);
@@ -50,11 +55,17 @@ using Report = std::vector<std::wstring>;
 // removes any remaining Somike CLSID from the endpoint.
 [[nodiscard]] HRESULT RestoreEndpoint(const EndpointId& id, Report& report);
 
+// An endpoint's effects and its backup as they are now, and the way back.
+struct EndpointCheckpoint {
+    FxSnapshot effects;
+    std::optional<std::vector<BackupEntry>> backup;
+    Strategy strategy = Strategy::Auto;
+};
+[[nodiscard]] EndpointCheckpoint SaveCheckpoint(const EndpointId& id);
+[[nodiscard]] HRESULT RestoreCheckpoint(const EndpointId& id, const EndpointCheckpoint& checkpoint,
+                                        Report& report);
+
 [[nodiscard]] bool HasBackup(const EndpointId& id);
 [[nodiscard]] std::vector<EndpointId> EndpointsWithBackup();
-
-// --- Audio service -------------------------------------------------------------
-// Restarts "Windows Audio" (Audiosrv) so endpoint effect changes take effect.
-[[nodiscard]] HRESULT RestartAudioService(Report& report);
 
 }  // namespace somike::installer

@@ -2,6 +2,7 @@
 
 #include <tlhelp32.h>
 
+#include <algorithm>
 #include <cwchar>
 #include <iterator>
 #include <string_view>
@@ -50,6 +51,43 @@ DWORD FindAppRoot(const std::vector<ProcessEntry>& processes, DWORD pid) {
     }
 }
 
+HostApp FindHostApp(const std::vector<ProcessEntry>& processes, DWORD pid) {
+    static constexpr std::wstring_view kHelpers[] = {
+        L"msedgewebview2.exe", L"steamwebhelper.exe", L"qtwebengineprocess.exe",
+        L"cefsharp.browsersubprocess.exe", L"epicwebhelper.exe",
+    };
+    // Parents that start programs but are not the app behind a sound.
+    static constexpr std::wstring_view kSystem[] = {
+        L"explorer.exe", L"svchost.exe", L"services.exe", L"sihost.exe", L"runtimebroker.exe",
+        L"wininit.exe",  L"winlogon.exe",
+    };
+    const auto is_one_of = [](const auto& names, const std::wstring& executable) {
+        return std::any_of(std::begin(names), std::end(names),
+                           [&](std::wstring_view name) { return text::EqualsIgnoreCase(name, executable); });
+    };
+    const auto find = [&](DWORD wanted) {
+        return std::find_if(processes.begin(), processes.end(),
+                            [&](const ProcessEntry& entry) { return entry.pid == wanted; });
+    };
+    // Helpers inside helpers are rare; the limit only guards against cycles.
+    for (int depth = 0; depth < 4; ++depth) {
+        const DWORD root = FindAppRoot(processes, pid);
+        const auto entry = find(root);
+        if (entry == processes.end()) {
+            return {pid, {}};
+        }
+        if (!is_one_of(kHelpers, entry->executable)) {
+            return {root, entry->executable};
+        }
+        const auto parent = find(entry->parent_pid);
+        if (parent == processes.end() || is_one_of(kSystem, parent->executable)) {
+            break;
+        }
+        pid = parent->pid;
+    }
+    return {};
+}
+
 DWORD FindAppRootByExecutable(const std::vector<ProcessEntry>& processes,
                               const std::wstring& executable) {
     DWORD fallback = 0;
@@ -79,6 +117,19 @@ std::wstring ProcessImagePath(DWORD pid) {
         return {};
     }
     return std::wstring(path, size);
+}
+
+bool IsVoiceChatApp(std::wstring_view executable) noexcept {
+    static constexpr std::wstring_view kApps[] = {
+        L"discord.exe",       L"discordptb.exe",   L"discordcanary.exe",      L"vesktop.exe",
+        L"teams.exe",         L"ms-teams.exe",     L"zoom.exe",               L"slack.exe",
+        L"skype.exe",         L"webex.exe",        L"ciscocollabhost.exe",    L"whatsapp.exe",
+        L"whatsapp.root.exe", L"telegram.exe",     L"signal.exe",             L"viber.exe",
+        L"messenger.exe",     L"element.exe",      L"guilded.exe",            L"mumble.exe",
+        L"teamspeak.exe",     L"ts3client_win64.exe",
+    };
+    return std::any_of(std::begin(kApps), std::end(kApps),
+                       [&](std::wstring_view app) { return text::EqualsIgnoreCase(app, executable); });
 }
 
 std::wstring StripExeExtension(const std::wstring& executable) {

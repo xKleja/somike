@@ -86,6 +86,14 @@ RegistryEdit RegistryEdit::SetMultiString(std::wstring name, std::vector<std::ws
     return edit;
 }
 
+RegistryEdit RegistryEdit::SetDword(std::wstring name, DWORD value) {
+    RegistryEdit edit;
+    edit.kind = Kind::SetDword;
+    edit.name = std::move(name);
+    edit.dword_value = value;
+    return edit;
+}
+
 RegistryEdit RegistryEdit::Delete(std::wstring name) {
     RegistryEdit edit;
     edit.kind = Kind::Delete;
@@ -99,6 +107,8 @@ std::optional<reg::RawValue> ExpectedValue(const RegistryEdit& edit) {
             return reg::MakeString(edit.string_value);
         case RegistryEdit::Kind::SetMultiString:
             return reg::MakeMultiString(edit.multi_value);
+        case RegistryEdit::Kind::SetDword:
+            return reg::MakeDword(edit.dword_value);
         case RegistryEdit::Kind::Delete:
             return std::nullopt;
     }
@@ -116,7 +126,9 @@ void ApplyToSnapshot(FxSnapshot& snapshot, const std::vector<RegistryEdit>& edit
     }
 }
 
-InstallPlan PlanInstall(const FxSnapshot& current, Strategy strategy) {
+namespace {
+
+InstallPlan PlanEffect(const FxSnapshot& current, Strategy strategy) {
     InstallPlan plan;
 
     if (current.EffectsDisabled()) {
@@ -237,6 +249,21 @@ InstallPlan PlanInstall(const FxSnapshot& current, Strategy strategy) {
     }
 
     plan.status = upgrade ? PlanStatus::Upgrade : PlanStatus::Ready;
+    return plan;
+}
+
+}  // namespace
+
+InstallPlan PlanInstall(const FxSnapshot& current, Strategy strategy) {
+    InstallPlan plan = PlanEffect(current, strategy);
+    // With an effect pack selected Windows may run the pack's effects instead
+    // of the endpoint's own, and Somike would not be loaded.
+    if (const std::wstring pack = EffectPackName(current);
+        !pack.empty() && plan.status != PlanStatus::Refused) {
+        plan.fx_edits.push_back(RegistryEdit::Delete(fx::kEffectPack));
+        plan.notes.push_back(L"The Windows effect pack \"" + pack +
+                             L"\" is switched off for this microphone while Somike is installed.");
+    }
     return plan;
 }
 

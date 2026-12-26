@@ -35,9 +35,6 @@ TEST(EndpointId, BuildsRegistryPaths) {
     EXPECT_EQ(FxPropertiesKeyPath(*id),
               L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\MMDevices\\Audio\\Capture\\"
               L"{a1b2c3d4-1111-2222-3333-444455556666}\\FxProperties");
-    EXPECT_EQ(PropertiesKeyPath(*id),
-              L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\MMDevices\\Audio\\Capture\\"
-              L"{a1b2c3d4-1111-2222-3333-444455556666}\\Properties");
     EXPECT_EQ(BackupKeyPath(*id),
               L"SOFTWARE\\Somike\\Endpoints\\{a1b2c3d4-1111-2222-3333-444455556666}");
 }

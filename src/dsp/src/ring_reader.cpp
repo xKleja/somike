@@ -49,7 +49,9 @@ ReadResult RingReader::Read(float* out, std::size_t frames, std::uint64_t now_ms
     const proto::ProducerBlock& p = header->producer;
     const std::uint32_t state = LoadAcquire(p.state);
     const std::uint64_t heartbeat = LoadAcquire(p.heartbeat_ms);
-    const std::uint64_t age = now_ms > heartbeat ? now_ms - heartbeat : 0;
+    // A heartbeat from the future was left behind before a reboot (the file
+    // outlives it, the clock does not); a few ms are another thread's reading.
+    const std::uint64_t age = now_ms > heartbeat ? now_ms - heartbeat : heartbeat - now_ms;
     if (state != static_cast<std::uint32_t>(proto::ProducerState::Streaming) ||
         age > config_.producer_timeout_ms) {
         Reset();

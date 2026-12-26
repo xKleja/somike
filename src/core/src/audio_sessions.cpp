@@ -49,22 +49,10 @@ void CollectSessions(IMMDevice* device, DWORD own_pid, std::map<DWORD, AudioSour
         AudioSource& source = sources[pid];
         source.process_id = pid;
         source.active = source.active || state == AudioSessionStateActive;
-        if (source.display_name.empty()) {
-            LPWSTR name = nullptr;
-            if (SUCCEEDED(control->GetDisplayName(&name)) && name != nullptr) {
-                // "@%SystemRoot%\..." are resource references, not names.
-                if (name[0] != L'\0' && name[0] != L'@') {
-                    source.display_name = name;
-                }
-                ::CoTaskMemFree(name);
-            }
-        }
     }
 }
 
-}  // namespace
-
-std::vector<AudioSource> EnumerateAudioSources() {
+std::vector<AudioSource> EnumerateSessions(EDataFlow flow) {
     std::map<DWORD, AudioSource> by_pid;
 
     ComPtr<IMMDeviceEnumerator> enumerator;
@@ -73,7 +61,7 @@ std::vector<AudioSource> EnumerateAudioSources() {
         return {};
     }
     ComPtr<IMMDeviceCollection> devices;
-    if (FAILED(enumerator->EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, &devices))) {
+    if (FAILED(enumerator->EnumAudioEndpoints(flow, DEVICE_STATE_ACTIVE, &devices))) {
         return {};
     }
     const DWORD own_pid = ::GetCurrentProcessId();
@@ -105,6 +93,25 @@ std::vector<AudioSource> EnumerateAudioSources() {
                CSTR_LESS_THAN;
     });
     return result;
+}
+
+}  // namespace
+
+std::vector<AudioSource> EnumerateAudioSources() { return EnumerateSessions(eRender); }
+
+std::vector<AudioSource> EnumerateMicrophoneUsers() { return EnumerateSessions(eCapture); }
+
+bool IsMicrophoneInUse(const std::wstring& endpoint_id) {
+    ComPtr<IMMDeviceEnumerator> enumerator;
+    ComPtr<IMMDevice> device;
+    if (FAILED(::CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL,
+                                  IID_PPV_ARGS(&enumerator))) ||
+        FAILED(enumerator->GetDevice(endpoint_id.c_str(), &device))) {
+        return false;
+    }
+    std::map<DWORD, AudioSource> users;
+    CollectSessions(device.Get(), ::GetCurrentProcessId(), users);
+    return std::any_of(users.begin(), users.end(), [](const auto& user) { return user.second.active; });
 }
 
 }  // namespace somike::core

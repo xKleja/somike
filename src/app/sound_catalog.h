@@ -14,7 +14,7 @@
 // with its keyless JSON API (10 results per page). It gives no licence, length
 // or author, so these items have the license "unknown", and no mature flag.
 //
-// Pure (no Win32), so it is unit-tested.
+// Everything that comes back is untrusted. Pure (no Win32), so it is unit-tested.
 #pragma once
 
 #include <cstdint>
@@ -63,6 +63,8 @@ inline constexpr std::size_t kMaxQueryChars = 100;
 [[nodiscard]] std::vector<CatalogItem> MergeResults(std::vector<CatalogItem> a, std::vector<CatalogItem> b);
 
 [[nodiscard]] std::string UrlEncode(std::string_view text);
+// https on one of the two search APIs.
+[[nodiscard]] bool IsAllowedSearchUrl(std::string_view url);
 // https on freesound.org, wikimedia.org or myinstants.com (or a subdomain);
 // no user info, port or characters that need quoting.
 [[nodiscard]] bool IsAllowedDownloadUrl(std::string_view url);
@@ -70,5 +72,15 @@ inline constexpr std::size_t kMaxQueryChars = 100;
 // plus openverse.org and creativecommons.org.
 [[nodiscard]] bool IsAllowedLinkUrl(std::string_view url);
 [[nodiscard]] bool IsValidCatalogId(std::string_view id);
+
+// Where a redirect from `url` leads: an absolute https URL, or a path on the
+// same host. nullopt for anything `allowed` does not accept.
+using UrlFilter = bool (*)(std::string_view url);
+[[nodiscard]] std::optional<std::string> ResolveRedirect(std::string_view url, std::string_view location,
+                                                         UrlFilter allowed);
+
+// The first bytes match the announced file type, so an HTML page, a playlist
+// or another container never reaches the Windows decoders.
+[[nodiscard]] bool LooksLikeAudio(std::string_view bytes, std::string_view filetype);
 
 }  // namespace somike::app

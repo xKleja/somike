@@ -9,7 +9,9 @@
 // working when the originals move. Decoded audio is cached in memory (LRU,
 // bounded) and preloaded at start, so hotkeys play instantly.
 //
-// All public methods run on the UI thread. Decoding and downloads run on
+// The network is used only when the user searches, previews or adds a sound.
+//
+// All public methods run on the engine thread. Decoding and downloads run on
 // background threads; their results come back through Poll().
 #pragma once
 
@@ -34,8 +36,8 @@ class Router;
 
 namespace somike::app {
 
-// %LOCALAPPDATA%\Somike\Soundboard
-[[nodiscard]] std::wstring DefaultSoundboardDirectory();
+inline constexpr char kHotkeyRule[] =
+    "Use a key together with Ctrl, Alt or Win. F-keys and the number pad also work alone.";
 
 enum class OnlineState { Idle, Loading, Previewing, Adding, Added, Failed };
 [[nodiscard]] const char* ToString(OnlineState state) noexcept;
@@ -54,7 +56,7 @@ struct SearchResults {
     std::string warning;                   // user-facing, when only one source failed
 };
 
-// Notifications for the UI, delivered on the UI thread.
+// Notifications for the UI, delivered on the engine thread.
 class SoundboardListener {
 public:
     virtual void OnSoundboardToast(const std::string& text, bool error) = 0;
@@ -73,7 +75,7 @@ public:
     Soundboard& operator=(const Soundboard&) = delete;
 
     void SetListener(SoundboardListener* listener) noexcept { listener_ = listener; }
-    // Called from a worker thread whenever background work finished; the UI
+    // Called from a worker thread whenever background work finished; the engine
     // thread should then call Poll() (e.g. post a window message).
     void SetWakeCallback(std::function<void()> wake);
     void Poll();
@@ -96,6 +98,10 @@ public:
     // A combination already used elsewhere moves to this sound.
     std::string SetHotkey(const std::string& id, Hotkey hotkey);
     std::string SetStopHotkey(Hotkey hotkey);
+    // The "go live" combination: sounds may not use it.
+    void SetReservedHotkey(const Hotkey& hotkey) { reserved_hotkey_ = hotkey; }
+    // User-facing name of what uses the combination, or "".
+    [[nodiscard]] std::string HotkeyOwner(const Hotkey& hotkey) const;
     void Remove(const std::string& id);
     void Move(const std::string& id, std::size_t index);
     void SetMicVolume(float volume);
@@ -157,6 +163,7 @@ private:
                                               const std::string& name) const;
     [[nodiscard]] std::string DownloadToCache(const CatalogItem& item, std::wstring& path) const;
 
+    [[nodiscard]] std::string CheckHotkey(const Hotkey& hotkey) const;
     void FinishImport(ImportResult result, ImportBatch& batch);
     void AddEntry(ImportResult& result);
     // An import that was copied into the sounds folder but not added.
@@ -197,6 +204,9 @@ private:
     std::uint32_t next_voice_id_ = 1;
     bool warned_not_ready_ = false;
 
+    Hotkey reserved_hotkey_;
+
+    std::atomic<bool> closing_{false};            // ends running downloads
     std::map<std::string, CatalogItem> catalog_;  // items of recent searches, by id
     // Pages each source has for the last search. They differ, and Openverse
     // repeats results past its end, so a finished source is not asked again.

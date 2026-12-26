@@ -20,30 +20,11 @@
 #include <string_view>
 #include <vector>
 
+#include "somike/core/hotkey.h"
+
 namespace somike::app {
 
-// A global hotkey in RegisterHotKey terms.
-struct Hotkey {
-    std::uint32_t vk = 0;    // virtual-key code; 0 = none
-    std::uint32_t mods = 0;  // MOD_ALT 1 | MOD_CONTROL 2 | MOD_SHIFT 4 | MOD_WIN 8
-    std::string label;       // as shown to the user, e.g. "Ctrl+Alt+1"
-
-    [[nodiscard]] bool empty() const noexcept { return vk == 0; }
-    [[nodiscard]] bool SameKeys(const Hotkey& other) const noexcept {
-        return !empty() && vk == other.vk && mods == other.mods;
-    }
-    bool operator==(const Hotkey&) const = default;
-};
-
-inline constexpr std::uint32_t kModAlt = 0x1;
-inline constexpr std::uint32_t kModControl = 0x2;
-inline constexpr std::uint32_t kModShift = 0x4;
-inline constexpr std::uint32_t kModWin = 0x8;
-
-// Keys a soundboard hotkey may use. Without a modifier only keys that do not
-// break typing: F1-F24, the numeric keypad, Pause, Scroll Lock and the media
-// keys. Modifier keys alone are not hotkeys, and Ctrl+Alt+M (go live) is taken.
-[[nodiscard]] bool IsAllowedHotkey(std::uint32_t vk, std::uint32_t mods) noexcept;
+using core::Hotkey;
 
 // Where a downloaded sound comes from (shown in the app, kept for credit).
 struct SoundCredit {

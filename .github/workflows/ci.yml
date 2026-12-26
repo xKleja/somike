@@ -11,66 +11,26 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  build:
-    name: ${{ matrix.preset }}
-    runs-on: windows-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        preset: [debug, ci]   # ci = Release + warnings as errors
-
+  debug:
+    name: Engine (debug build)
+    runs-on: windows-2025
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
-
-      - name: Set up MSVC (x64)
-        uses: ilammy/msvc-dev-cmd@v1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          arch: x64
-
-      - name: Configure
-        run: cmake --preset ${{ matrix.preset }}
-
-      - name: Build
-        run: cmake --build --preset ${{ matrix.preset }}
-
-      - name: Test
-        run: ctest --preset ${{ matrix.preset }}
-
-      - name: Upload binaries
-        if: matrix.preset == 'ci'
-        uses: actions/upload-artifact@v7
-        with:
-          name: somike-${{ github.sha }}
-          if-no-files-found: error
-          path: |
-            build/ci/bin/somike.exe
-            build/ci/bin/somike-apoctl.exe
-            build/ci/bin/somike_apo.dll
-            build/ci/bin/somike-selftest.exe
-            build/ci/bin/somike.pdb
-            build/ci/bin/somike-apoctl.pdb
-            build/ci/bin/somike_apo.pdb
-            build/ci/bin/somike-selftest.pdb
-
-      - name: Build the setup program
-        if: matrix.preset == 'ci'
+          persist-credentials: false
+      - name: Build and test
         shell: pwsh
-        run: ./scripts/build-installer.ps1 -Preset ci -DownloadWebView2
+        run: ./scripts/build.ps1 -Preset debug
 
-      - name: Upload the setup program
-        if: matrix.preset == 'ci'
-        uses: actions/upload-artifact@v7
-        with:
-          name: somike-setup
-          if-no-files-found: error
-          path: build/installer/Somike-Setup-*.exe
+  package:
+    name: Package
+    uses: ./.github/workflows/package.yml
 
   smoke:
     name: Smoke test
-    needs: build
+    needs: package
     uses: ./.github/workflows/smoke-test.yml
-    with:
-      artifact: somike-setup

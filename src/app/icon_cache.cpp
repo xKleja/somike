@@ -16,7 +16,7 @@ using Microsoft::WRL::ComPtr;
 
 namespace {
 
-constexpr int kIconPixels = 64;  // shown at 30 CSS px: crisp up to 200 % scaling
+constexpr int kIconPixels = 64;  // crisp at 32 px up to 200 % scaling
 
 std::optional<std::vector<BYTE>> RenderPng(const std::wstring& path) {
     ComPtr<IShellItemImageFactory> factory;

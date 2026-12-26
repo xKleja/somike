@@ -9,3 +9,13 @@ updates:
         patterns: ['*']
     commit-message:
       prefix: ci
+
+  - package-ecosystem: nuget
+    directory: /src/ui
+    schedule:
+      interval: monthly
+    groups:
+      app:
+        patterns: ['*']
+    commit-message:
+      prefix: build

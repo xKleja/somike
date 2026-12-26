@@ -34,6 +34,13 @@ inline constexpr wchar_t kEndpointProcessingModes[] = L"{d3993a3f-99c2-4402-b5ec
 // FxProperties; Windows sets it itself after an effect fails or hangs.
 inline constexpr wchar_t kDisableSysFx[] = L"{1da5d803-d492-4edd-8c23-e0c0ffee7f0e},5";
 
+// The effect pack chosen for the endpoint in Windows 11's sound settings: the
+// device instance id of the pack (REG_SZ), e.g.
+// "SWD\\DRIVERENUM\\{...}#VocaEffectPack&1&38cf50d&0". Not in the SDK; observed
+// on Windows 11 24H2/25H2. An endpoint set to "Device Default Effects" has no
+// such value.
+inline constexpr wchar_t kEffectPack[] = L"{9e6136e0-57ab-4949-b57a-3627be142855},100";
+
 // Signal processing modes
 inline constexpr wchar_t kModeDefault[] = L"{C18E2F7E-933D-4965-B7D1-1EEF228D2AF3}";
 inline constexpr wchar_t kModeCommunications[] = L"{98951333-B9CD-48B1-A0A3-FF40682D73F7}";
@@ -42,7 +49,7 @@ inline constexpr const wchar_t* kTrackedValues[] = {
     kPreMixEffect,        kPostMixEffect,           kStreamEffect,
     kModeEffect,          kEndpointEffect,          kCompositeStreamEffect,
     kCompositeModeEffect, kCompositeEndpointEffect, kStreamProcessingModes,
-    kEndpointProcessingModes,
+    kEndpointProcessingModes, kEffectPack,
 };
 }  // namespace fx
 
@@ -62,6 +69,10 @@ struct FxSnapshot {
     void Set(const std::wstring& name, reg::RawValue value) { fx_values[name] = std::move(value); }
     void Erase(const std::wstring& name) { fx_values.erase(name); }
 };
+
+// The selected effect pack as shown to the user ("Voice Clarity"), or empty
+// when the endpoint uses its default effects.
+[[nodiscard]] std::wstring EffectPackName(const FxSnapshot& snapshot);
 
 // Reads the current state. Needs only read access (works unelevated).
 [[nodiscard]] FxSnapshot ReadFxSnapshot(const EndpointId& id);

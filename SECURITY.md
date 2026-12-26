@@ -1,35 +1,27 @@
-# Security policy
+# Security
 
-Somike runs code inside the Windows audio engine (`somike_apo.dll` in
-`audiodg.exe`), and its installer changes system registry keys and copies
-files with administrator rights. Security reports are therefore very welcome.
+Somike runs code inside the Windows audio engine (`somike_apo.dll` in `audiodg.exe`), and setting it up on a microphone
+changes the registry with administrator rights. Reports are very welcome.
 
-## Supported versions
+## Report a problem
 
-Only the latest release receives fixes. Pre-releases (`-beta.N`, `-rc.N`)
-are test versions; please report problems in them too.
+Please don't open a public issue. Use
+[Report a vulnerability](https://github.com/xKleja/somike/security/advisories/new) on the *Security* tab of this
+repository; only the maintainer sees it. Tell us the Somike version, the Windows build, how to reproduce the problem
+and what it allows. Once it is fixed, the report is published and names you, unless you prefer otherwise.
 
-## Reporting a vulnerability
+If the problem is also in the [original Somike](https://github.com/Eric-MR/somike), say so, so that it can be fixed
+there too.
 
-Please **do not open a public issue**. Report it privately through GitHub:
-[**Report a vulnerability**](https://github.com/Eric-MR/somike/security/advisories/new)
-(the *Security* tab of the repository).
+Only the latest release gets fixes.
 
-Include the Somike version, the Windows build, steps to reproduce and the
-impact you see. You will get an answer as soon as possible. Once a fix is
-released, the advisory is published with credit to you, unless you prefer
-otherwise.
+## Of special interest
 
-## Scope
+- The audio effect reading the shared file `%ProgramData%\Somike\ring-v1.bin`, which it must treat as untrusted.
+- What runs with administrator rights: `somike-apoctl` (registry below `MMDevices`, backup in
+  `HKLM\SOFTWARE\Somike`) and the setup program, including the user folders that uninstalling can delete.
+- Permissions of the files and registry keys that Somike creates.
+- What comes from the network: search results, sound files, covers and the answer to the update check.
 
-Especially relevant:
-
-- the APO reading the shared ring file (`%ProgramData%\Somike\ring-v1.bin`),
-  which it treats as untrusted input;
-- the elevated installer (`somike-apoctl install` / `uninstall`): registry
-  edits under `MMDevices`, files in `%ProgramFiles%\Somike`, the backup in
-  `HKLM\SOFTWARE\Somike`;
-- permissions of the files and keys Somike creates.
-
-Out of scope: vulnerabilities in Windows itself, and the fact that release
-binaries are not code-signed yet (a known limitation).
+That the files are not code-signed is known. How to check a download is in the
+[README](README.md#check-the-download).
